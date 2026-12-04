@@ -1,118 +1,142 @@
-# MoJobs Backend API
+# MoJobs Backend
 
-> A high-performance, multi-domain marketplace backend engineered with **Django REST Framework**, **PostgreSQL**, **Docker**, and **Safaricom M-Pesa STK Push**.
+MoJobs is a Django REST Framework backend for a localized digital marketplace covering gig work, job dispatch, business advertising, and peer-to-peer commerce. The repository is organized as a modular Django monolith: each business domain is a Django app, with project configuration in `ajirinow/`.
 
-MoJobs is a unified digital economy backend serving the localized gig economy, job dispatching, business advertising, and peer-to-peer e-commerce marketplace ecosystem.
+## What’s in the repository
 
----
+| Path | Responsibility |
+| --- | --- |
+| `ajirinow/` | Django project settings, root URL configuration, and WSGI/ASGI entry points. |
+| `accounts/` | User and account APIs; defines the project’s custom user model. |
+| `jobs/` | Job-related API and domain logic. |
+| `ads/` | Advertising API and domain logic. |
+| `marketplace/` | Marketplace API and domain logic. |
+| `payments/` | Payment records and payment-related API. |
+| `mpesa/` | Safaricom Daraja integration and callback handling. |
+| `manage.py` | Django management commands. |
+| `requirements.txt` | Pinned Python dependencies. |
+| `Dockerfile`, `docker-compose.yml` | Container image and a Compose service definition. |
+| `render.yml`, `Procfile` | Render and Procfile-based deployment configuration. |
+| `.env-example` | Names and examples of environment variables used by the app. |
 
-## 🏛️ Core Architecture & Domain Separation
+Each app contains its own routes, views and models; several apps also include serializers, migrations and Django tests. The top-level API routes are registered in `ajirinow/urls.py`.
 
-The system is designed as a **modular monolith** with clean context boundaries isolating core business domains:
+## Technology
 
-| Domain Module     | Primary Architecture & Key Responsibilities                                                                                |
-| :---------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| **`accounts`**    | Role-based access control (`FUNDI`, `CLIENT`, `BUSINESS`, `SELLER`) managed via custom JWT lifecycle authentication.       |
-| **`fundis`**      | Gig directory with automated 7-day trial windows, gated job access rules, and public directory visibility toggles.         |
-| **`marketplace`** | Peer-to-peer seller marketplace powered by an automated tiered fee calculation engine based on historical inventory state. |
-| **`jobs`**        | Paid job dispatch system requiring payment verification before public distribution and application access.                 |
-| **`ads`**         | Targeted advertisement placement engine with pay-to-publish workflows.                                                     |
-| **`payments`**    | Centralized ledger and webhook callback processor for Safaricom M-Pesa (Daraja) STK Push.                                  |
+- Python 3.11 (container image) and Django 5.2
+- Django REST Framework
+- PostgreSQL (`psycopg2-binary`); database URLs are parsed with `dj-database-url`
+- Django REST Framework token authentication
+- `drf-yasg` for Swagger UI and ReDoc
+- Cloudinary for media storage and WhiteNoise for static files
+- Safaricom Daraja configuration for M-Pesa integration
+- Gunicorn for WSGI serving; Docker and Render deployment files are included
 
----
+## API routes and documentation
 
-## 💡 Engine Highlights & Technical Depth
+| API area | Prefix |
+| --- | --- |
+| Accounts | `/api/accounts/` |
+| Jobs | `/api/jobs/` |
+| Ads | `/api/ads/` |
+| M-Pesa | `/api/mpesa/` |
+| Payments | `/api/payments/` |
+| Marketplace | `/api/marketplace/` |
 
-### 1. Dynamic Marketplace Tiered Fee Engine
+When the application is running, the interactive API documentation is available at:
 
-To maximize seller onboarding while maintaining platform revenue, the marketplace engine dynamically computes item listing fees contextually utilizing Python’s exact `Decimal` arithmetic:
+- Swagger UI: `/swagger/`
+- ReDoc: `/redoc/`
 
-- **Low-Value Inventory (< KES 5,000.00):** First item listed is **100% free** to incentivize onboarding; subsequent low-value items incur a flat `KES 50.00` fee.
-- **High-Value Inventory (≥ KES 5,000.00):** First luxury/high-ticket item incurs a `5%` platform listing fee; subsequent high-value items scale to a `10%` platform fee.
-- **Automated Onboarding State:** Django Signals automatically handle state transitions (`is_paid=True`, `is_active=True`) for first-time free listings, avoiding redundant payment gateway calls.
+The accounts URL configuration is included at `/api/accounts/` in the project URL configuration. Use the app routes and generated API schema as the source of truth for individual operations and request payloads.
 
-### 2. Event-Driven M-Pesa Payment Pipeline
-
-- **Asynchronous Webhooks:** Handled Safaricom M-Pesa STK Push integration with real-time asynchronous callbacks (`MPESA_CALLBACK_URL`).
-- **Idempotency & State Integrity:** Validates incoming gateway callbacks to prevent double-crediting or duplicate processing during gateway retry attempts.
-- **Domain Reaction:** On payment verification, the engine automatically updates domain models (`Subscription`, `Job`, `Ad`, `Item`) to unlock service features seamlessly.
-
----
-
-## 🛠️ Tech Stack
-
-- **Language:** Python 3.11+
-- **Framework:** Django 5.x / Django REST Framework (DRF)
-- **Database:** PostgreSQL
-- **Authentication:** JWT (JSON Web Tokens with access/refresh token workflow)
-- **Storage & CDN:** Cloudinary (Static/Media management via WhiteNoise/Cloudinary)
-- **Integrations:** Safaricom M-Pesa Daraja API (STK Push)
-- **DevOps & Infrastructure:** Docker, Docker Compose, Render
-
----
-
-## ⚙️ Quickstart (Local Docker Environment)
+## Local development
 
 ### Prerequisites
 
-- Docker Engine & Docker Compose installed locally.
+- Python 3.11
+- PostgreSQL, running locally or available through a database URL
+- Git
 
-### Installation
+### Set up
 
-1. **Clone the Repository:**
+```bash
+git clone https://github.com/muthomi101/MoJobs-backend.git
+cd MoJobs-backend
 
-   ```bash
-   git clone https://github.com/<your-new-username>/mojobs-backend.git
-   cd mojobs-backend
-   ```
+python -m venv .venv
+# macOS/Linux
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 
-2. **Configure Environment Variables:**
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   _Update `.env` with your database credentials and M-Pesa API keys._
-
-3. **Spin Up Containers:**
-
-   ```bash
-   docker-compose up --build -d
-   ```
-
-4. **Apply Migrations:**
-
-   ```bash
-   docker-compose exec web python manage.py migrate
-   ```
-
-5. **Create Superuser (Optional):**
-   ```bash
-   docker-compose exec web python manage.py createsuperuser
-   ```
-
----
-
-## 📡 API Documentation
-
-Interactive OpenAPI/Swagger documentation is served directly from the application instance:
-
-```text
-http://localhost:8000/api/swagger-docs/
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp .env-example .env
 ```
 
----
+Edit `.env` with a Django secret key and your local database connection. The settings load `.env` from the working directory. For local PostgreSQL credentials, set `USE_DB_URL=false` and provide `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`. Alternatively, set `USE_DB_URL=true` and provide `DATABASE_URL` for a PostgreSQL connection URL.
 
----
+For integrations, set the relevant `MPESA_*` and `CALLBACK_URL` values. Cloudinary-backed media storage uses `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Keep real credentials out of source control; use sandbox credentials during integration development.
 
-## 🧪 Testing Checklist
+Apply database migrations and start Django’s development server:
 
-- [x] JWT Token Lifecycle (Register, Authenticate, Refresh)
-- [x] Trial Access Control Gates (Active trial vs. Expired state)
-- [x] Marketplace Fee Logic Edge Cases (First cheap item vs. subsequent items)
-- [x] M-Pesa Callback Validation & Idempotence
-- [x] Docker Container Orchestration & Health Checks
+```bash
+python manage.py migrate
+python manage.py runserver
+```
 
----
+The API will be available at `http://127.0.0.1:8000/`. To create an admin account, run:
 
-> _Note: This project was originally conceptualized, architected, and migrated from my previous developer profile (formerly under the working title **AjiriNow**)._
+```bash
+python manage.py createsuperuser
+```
+
+## Tests and useful commands
+
+Run the Django test suite across installed applications with:
+
+```bash
+python manage.py test
+```
+
+Other commonly used Django commands:
+
+```bash
+python manage.py check
+python manage.py makemigrations
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+Tests are present in the Django apps. Run the suite before merging or deploying changes that affect application behavior or data models.
+
+## Docker
+
+The Dockerfile builds a Python 3.11 image and starts Gunicorn on port `8000`. Build and run it with a configured `.env` file and a reachable PostgreSQL database:
+
+```bash
+docker build -t mojobs-backend .
+docker run --rm --env-file .env -p 8000:8000 mojobs-backend
+```
+
+Run migrations against the same configured database before serving traffic:
+
+```bash
+docker run --rm --env-file .env mojobs-backend python manage.py migrate
+```
+
+`docker-compose.yml` currently defines only the `backend` service; it does not provision PostgreSQL and contains a placeholder `DATABASE_URL`. Configure a real database connection before using Compose.
+
+## Deployment and production configuration
+
+The repository includes a Render web-service definition in `render.yml` and a Gunicorn `Procfile`. The Render file currently specifies a Python service on the free plan, installs `requirements.txt`, and starts `gunicorn ajirinow.wsgi`. These files describe deployment entry points; they do not by themselves provision or secure production infrastructure. Configure production secrets and a managed PostgreSQL database through the hosting provider’s environment settings.
+
+**Review the Django security settings before deploying to production.** In the checked-in settings, `DEBUG` defaults to `True` and `ALLOWED_HOSTS` is `['*']`; set `DEBUG=False` and restrict allowed hosts to the deployed domains as part of production hardening. Review Django’s deployment checklist, HTTPS/proxy and CSRF settings, CORS origins, database backups, and credential rotation for your hosting environment. Never use development or Daraja sandbox credentials for live payments.
+
+## Automation status
+
+No GitHub Actions workflow is present in the repository at this time. Tests can be run locally with `python manage.py test`; CI automation can be added separately when a workflow is defined.
+
+## Project history
+
+The Django project package and some integration names retain the earlier AjiriNow identity while the product is now named MoJobs.
