@@ -33,4 +33,13 @@ Clean and refactor one Django app folder at a time to make `ajirinow` production
 - **Fix broken tests:** If tests fail to run or fail because the test suite is missing, broken, or outdated, debug and fix or rewrite the tests in `<app_name>/tests.py` so they accurately verify real behavior (mocking external HTTP calls like M-Pesa).
 - Stage only the target folder (`git add <app_name>/`) and commit only when tests pass and actual changes were needed, using Conventional Commits: `refactor(<app>): <concise summary>`, `fix(<app>): <concise summary>`, or `test(<app>): <concise summary>`.
 - If tests still fail after 2 genuine fix attempts, run `git checkout -- <app_name>/` and stop with a clear summary of what failed.
+
+## Standing Rule: GitHub Actions CI
+
+- When asked to add or update CI/CD or GitHub Actions, create or update `.github/workflows/ci.yml` directly rather than only describing it.
+- Trigger on `push` and `pull_request` for target branches (`main`, `develop`), and run on `ubuntu-latest` with a `postgres:16-alpine` service container (`pg_isready` health check) and Python `3.11`.
+- Install dependencies from `requirements.txt`, run `python manage.py check`, and run `python manage.py test ... --noinput` across `ajirinow`, `accounts`, and refactored apps (`ads`, `jobs`, `marketplace`, `mpesa`, `payments`) as each is verified.
+- Keep `*/migrations/` untouched unless schema changes are explicitly requested.
+- Note in the summary that GitHub branch protection / rulesets on `main` must still be enabled once in GitHub Settings to require the workflow check before merging PRs.
+
   EOF
