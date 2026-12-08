@@ -14,9 +14,9 @@ jobs:
       db:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: ajirinow_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ${{ secrets.DB_NAME }}
+          POSTGRES_USER: ${{ secrets.DB_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD }}
         ports:
           - 5432:5432
         options: >-
@@ -27,7 +27,10 @@ jobs:
 
     steps:
       - name: Checkout repository
+        id: checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -40,13 +43,84 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Django tests
+      - name: Determine affected test targets
+        id: targets
+        shell: bash
         env:
-          DB_NAME: ajirinow_test
-          DB_USER: postgres
-          DB_PASSWORD: postgres
-          DB_HOST: 127.0.0.1
-          DB_PORT: "5432"
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            DIFF_RANGE="${BASE_SHA}...${HEAD_SHA}"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            DIFF_RANGE="${BEFORE_SHA}..${HEAD_SHA}"
+          else
+            DIFF_RANGE=""
+          fi
+
+          if [ -z "$DIFF_RANGE" ]; then
+            echo "targets=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git diff --name-only "$DIFF_RANGE")
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "targets=ajirinow accounts" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          APPS="accounts ads jobs marketplace mpesa payments"
+          GLOBAL_RE='^(ajirinow|manage\.py|requirements\.txt|docker-compose.*\.yml|\.github/workflows/ci\.yml)$'
+          TARGETS=""
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            if [[ "$file" =~ $GLOBAL_RE ]]; then
+              echo "targets=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            for app in $APPS; do
+              if [[ "$file" == "$app/"* ]]; then
+                case " $TARGETS " in
+                  *" $app "*) ;;
+                  *) TARGETS="$TARGETS $app" ;;
+                esac
+              fi
+            done
+          done <<< "$CHANGED_FILES"
+
+          TARGETS="$(echo "$TARGETS" | xargs)"
+          echo "targets=$TARGETS" >> "$GITHUB_OUTPUT"
+
+      - name: Run checks and targeted tests
+        env:
+          TARGETS: ${{ steps.targets.outputs.targets }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          if [ ! -f .env ]; then
+            cat <<EOF > .env
+          DB_NAME=${DB_NAME}
+          DB_USER=${DB_USER}
+          DB_PASSWORD=${DB_PASSWORD}
+          DB_HOST=127.0.0.1
+          DB_PORT=5432
+          EOF
+          fi
+          set -a
+          . ./.env
+          set +a
+          export DB_HOST="${DB_HOST:-127.0.0.1}"
+          export DB_PORT="${DB_PORT:-5432}"
           python manage.py check
-          python manage.py test ajirinow accounts --noinput
+          python manage.py makemigrations --check --dry-run
+          if [ -n "$TARGETS" ]; then
+            echo "Running tests for affected modules: $TARGETS"
+            python manage.py test $TARGETS --noinput
+          else
+            echo "Running full test suite across all apps"
+            python manage.py test --noinput
+          fi
