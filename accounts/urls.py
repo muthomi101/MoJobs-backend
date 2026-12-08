@@ -4,7 +4,6 @@ from .views import (
     FundiProfileView, FundiDeleteView, FundiPublicList, FundiPublicDetail,
     ClientRegisterView, ClientLoginView, ClientListView, ClientMeView,
     FundiResetPasswordView, ClientResetPasswordView,
-    HealthCheckView,
     SellerProfileView
 )
 
@@ -34,9 +33,5 @@ urlpatterns = [
     # --------------------------
     path('sellers/me/', SellerProfileView.as_view(), name='seller-me'),
 
-    # --------------------------
-    # Health
-    # --------------------------
-    path("health/", HealthCheckView.as_view(), name="health"),
 ]
 

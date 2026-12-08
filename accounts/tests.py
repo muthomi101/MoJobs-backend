@@ -71,9 +71,4 @@ class AccountsTestCase(TestCase):
         response = self.client.get("/api/accounts/fundis/")
         self.assertEqual(len(response.data), 0)
 
-    def test_health_check(self):
-        response = self.client.get("/api/accounts/health/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, {"status": "ok"})
-
-
+    

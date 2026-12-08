@@ -197,10 +197,4 @@ class FundiPublicDetail(APIView):
             "phone_number": user.phone_number if profile.show_contact else None,
         })
 
-# --------------------------
-# Health Check
-# --------------------------
-class HealthCheckView(APIView):
-    def get(self, request):
-        return Response({"status": "ok"})
 
