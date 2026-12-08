@@ -4,6 +4,8 @@ from rest_framework.test import APIClient
 from rest_framework import status
 from payments.models import Payment
 from accounts.models import User
+from jobs.models import Job
+from ads.models import Ad
 from datetime import timedelta
 from django.utils import timezone
 
@@ -48,7 +50,6 @@ class PaymentTests(TestCase):
         self.assertEqual(Payment.objects.get(id=payment.id).status, "Completed")
 
     def test_payment_related_to_job(self):
-        from jobs.models import Job
         job = Job.objects.create(
             client=self.user,
             title="Test Job",
@@ -73,3 +74,24 @@ class PaymentTests(TestCase):
         self.assertEqual(job.payment, payment)
         self.assertTrue(job.is_active)
 
+    def test_job_payment_status_endpoint(self):
+        job = Job.objects.create(
+            client=self.user,
+            title="Test Job Status",
+            description="Desc",
+            is_active=False
+        )
+        response = self.client.get(f"/api/payments/job-status/?job_id={job.id}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], "Pending")
+
+    def test_ad_payment_status_endpoint(self):
+        ad = Ad.objects.create(
+            client=self.user,
+            title="Test Ad",
+            description="Ad desc",
+            is_active=False
+        )
+        response = self.client.get(f"/api/payments/ad-status/?ad_id={ad.id}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], "pending")
