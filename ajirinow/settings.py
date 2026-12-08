@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'ads',
     'payments',
     'marketplace',
+    'mpesa',
     'drf_yasg',
     "corsheaders",
     'cloudinary',

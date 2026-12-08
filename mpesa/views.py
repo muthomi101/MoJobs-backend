@@ -4,8 +4,10 @@ from rest_framework.decorators import api_view
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
 from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
 
 from .services import lipa_na_mpesa_online
+from .models import MpesaTransaction
 from payments.models import Payment
 from jobs.models import Job
 from ads.models import Ad
@@ -23,6 +25,7 @@ class STKPushView(APIView):
         user = request.user
         purpose = request.data.get("purpose")
         phone = request.data.get("phone")
+        idempotency_key = request.headers.get("X-Idempotency-Key") or request.data.get("idempotency_key")
 
         if not phone or not purpose:
             return Response({"error": "Phone and purpose are required"}, status=400)
@@ -35,28 +38,54 @@ class STKPushView(APIView):
 
         amount = PURPOSE_AMOUNTS[purpose]
 
+        if not idempotency_key:
+            idempotency_key = f"{user.id}-{purpose}-{phone}-{amount}"
+
         try:
-            result = lipa_na_mpesa_online(phone, amount)
+            with transaction.atomic():
+                existing_tx = MpesaTransaction.objects.select_for_update().filter(
+                    idempotency_key=idempotency_key
+                ).first()
 
-            if result.get("ResponseCode") == "0":
-                payment = Payment.objects.create(
-                    user=user,
-                    phone=phone,
-                    amount=amount,
-                    merchant_request_id=result["MerchantRequestID"],
-                    checkout_request_id=result["CheckoutRequestID"],
-                    status="Pending",
-                    description=result.get("CustomerMessage", ""),
-                    purpose=purpose,
-                )
+                if existing_tx and existing_tx.payment:
+                    payment = existing_tx.payment
+                    return Response({
+                        "message": "STK push already initiated (idempotent retry)",
+                        "checkout_id": payment.checkout_request_id,
+                        "payment_id": payment.id,
+                    })
 
-                return Response({
-                    "message": "STK push sent",
-                    "checkout_id": result["CheckoutRequestID"],
-                    "payment_id": payment.id,
-                })
+                result = lipa_na_mpesa_online(phone, amount)
 
-            return Response(result)
+                if result.get("ResponseCode") == "0":
+                    merchant_request_id = result["MerchantRequestID"]
+                    checkout_request_id = result["CheckoutRequestID"]
+
+                    payment = Payment.objects.create(
+                        user=user,
+                        phone=phone,
+                        amount=amount,
+                        merchant_request_id=merchant_request_id,
+                        checkout_request_id=checkout_request_id,
+                        status="Pending",
+                        description=result.get("CustomerMessage", ""),
+                        purpose=purpose,
+                    )
+
+                    MpesaTransaction.objects.create(
+                        payment=payment,
+                        idempotency_key=idempotency_key,
+                        merchant_request_id=merchant_request_id,
+                        checkout_request_id=checkout_request_id,
+                    )
+
+                    return Response({
+                        "message": "STK push sent",
+                        "checkout_id": checkout_request_id,
+                        "payment_id": payment.id,
+                    })
+
+                return Response(result)
 
         except Exception as e:
             return Response({"error": str(e)}, status=500)
@@ -72,44 +101,66 @@ def mpesa_callback(request):
     result_code = body.get('ResultCode')
     result_desc = body.get('ResultDesc')
 
+    callback_metadata = body.get('CallbackMetadata', {}).get('Item', [])
+    mpesa_receipt_number = next(
+        (item['Value'] for item in callback_metadata if item['Name'] == 'MpesaReceiptNumber'),
+        None
+    )
+
     try:
-        payment = Payment.objects.get(
-            merchant_request_id=merchant_request_id,
-            checkout_request_id=checkout_request_id
-        )
-
-        if result_code == 0:
-            amount = next(
-                (item['Value'] for item in body.get('CallbackMetadata', {}).get('Item', []) if item['Name'] == 'Amount'),
-                payment.amount
+        with transaction.atomic():
+            payment = Payment.objects.select_for_update().get(
+                merchant_request_id=merchant_request_id,
+                checkout_request_id=checkout_request_id
             )
-            payment.amount = amount
-            payment.status = 'Completed'
-            payment.description = result_desc
-            payment.save()
 
-            if payment.purpose == 'post_job':
-                job = Job.objects.filter(
-                    client=payment.user,
-                    is_active=False,
-                    payment__isnull=True
-                ).order_by('-created_at').first()
-                if job:
-                    job.payment = payment
-                    job.save()
-                    job.activate()
+            mpesa_tx = MpesaTransaction.objects.select_for_update().filter(
+                checkout_request_id=checkout_request_id
+            ).first()
 
-            elif payment.purpose == 'post_ad':
-                ad = Ad.objects.filter(client=payment.user, is_active=False, payment__isnull=True).order_by('-created_at').first()
-                if ad:
-                    ad.payment = payment
-                    ad.save()
-                    ad.activate()
+            if payment.status in ['Completed', 'Failed']:
+                return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
-        else:
-            payment.status = 'Failed'
-            payment.description = result_desc
-            payment.save()
+            if mpesa_receipt_number and mpesa_tx and mpesa_tx.mpesa_receipt_number:
+                if mpesa_tx.mpesa_receipt_number == mpesa_receipt_number:
+                    return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+
+            if mpesa_tx and mpesa_receipt_number:
+                mpesa_tx.mpesa_receipt_number = mpesa_receipt_number
+                mpesa_tx.save()
+
+            if result_code == 0:
+                amount = next(
+                    (item['Value'] for item in callback_metadata if item['Name'] == 'Amount'),
+                    payment.amount
+                )
+                payment.amount = amount
+                payment.status = 'Completed'
+                payment.description = result_desc
+                payment.save()
+
+                if payment.purpose == 'post_job':
+                    job = Job.objects.filter(
+                        client=payment.user,
+                        is_active=False,
+                        payment__isnull=True
+                    ).order_by('-created_at').first()
+                    if job:
+                        job.payment = payment
+                        job.save()
+                        job.activate()
+
+                elif payment.purpose == 'post_ad':
+                    ad = Ad.objects.filter(client=payment.user, is_active=False, payment__isnull=True).order_by('-created_at').first()
+                    if ad:
+                        ad.payment = payment
+                        ad.save()
+                        ad.activate()
+
+            else:
+                payment.status = 'Failed'
+                payment.description = result_desc
+                payment.save()
 
     except Payment.DoesNotExist:
         pass

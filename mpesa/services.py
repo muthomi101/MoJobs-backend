@@ -3,7 +3,7 @@ from datetime import datetime
 import requests
 from requests.auth import HTTPBasicAuth
 from django.conf import settings
-from requests.exceptions import RequestException
+from requests.exceptions import RequestException, Timeout, ConnectionError
 
 
 def get_access_token():
@@ -17,6 +17,10 @@ def get_access_token():
             ),
             timeout=10
         )
+    except Timeout as e:
+        raise Exception(f"M-Pesa access token request timed out: {str(e)}")
+    except ConnectionError as e:
+        raise Exception(f"M-Pesa access token connection error: {str(e)}")
     except RequestException as e:
         raise Exception(f"M-Pesa access token network error: {str(e)}")
 
@@ -67,6 +71,10 @@ def lipa_na_mpesa_online(phone_number, amount):
             json=payload,
             timeout=15
         )
+    except Timeout as e:
+        raise Exception(f"M-Pesa STK push request timed out: {str(e)}")
+    except ConnectionError as e:
+        raise Exception(f"M-Pesa STK push connection error: {str(e)}")
     except RequestException as e:
         raise Exception(f"M-Pesa STK push network error: {str(e)}")
 
