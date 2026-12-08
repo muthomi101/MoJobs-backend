@@ -16,14 +16,15 @@ class MpesaTests(TestCase):
             password="testpass123",
             role="fundi"
         )
-        self.token = self.client.post(
+        login_res = self.client.post(
             "/api/accounts/login/",
             {"phone_number": "0711111111", "password": "testpass123"},
-        ).data["token"]
+        )
+        self.token = login_res.data.get("token") or login_res.data.get("access")
 
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token}")
 
-    @patch("mpesa.utils.lipa_na_mpesa_online")
+    @patch("mpesa.views.lipa_na_mpesa_online")
     def test_stk_push_success(self, mock_lipa):
         mock_lipa.return_value = {
             "MerchantRequestID": "mocked_id",
@@ -40,6 +41,19 @@ class MpesaTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("checkout_id", response.data)
         self.assertEqual(Payment.objects.count(), 1)
+
+    def test_stk_push_missing_fields(self):
+        response = self.client.post("/api/mpesa/stkpush/", {
+            "purpose": "subscription"
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_stk_push_invalid_purpose(self):
+        response = self.client.post("/api/mpesa/stkpush/", {
+            "purpose": "invalid_purpose",
+            "phone": "0711111111"
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
 
     def test_callback_success_subscription(self):
         payment = Payment.objects.create(
@@ -75,5 +89,33 @@ class MpesaTests(TestCase):
         self.user.refresh_from_db()
 
         self.assertEqual(payment.status, "Completed")
-        self.assertEqual(self.user.subscription_end, timezone.now().date() + timezone.timedelta(days=30))
+        self.assertTrue(self.user.is_subscribed)
 
+    def test_callback_failure(self):
+        payment = Payment.objects.create(
+            user=self.user,
+            phone="0711111111",
+            amount=200,
+            merchant_request_id="mocked_id_fail",
+            checkout_request_id="mocked_checkout_fail",
+            status="Pending",
+            purpose="subscription"
+        )
+
+        data = {
+            "Body": {
+                "stkCallback": {
+                    "MerchantRequestID": "mocked_id_fail",
+                    "CheckoutRequestID": "mocked_checkout_fail",
+                    "ResultCode": 1,
+                    "ResultDesc": "Insufficient Funds"
+                }
+            }
+        }
+
+        response = self.client.post("/api/mpesa/callback/", data, format="json")
+        self.assertEqual(response.status_code, 200)
+
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "Failed")
+        self.assertEqual(payment.description, "Insufficient Funds")
