@@ -103,6 +103,9 @@ jobs:
           DB_HOST: 127.0.0.1
           DB_PORT: "5432"
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
