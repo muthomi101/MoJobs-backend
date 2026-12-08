@@ -51,17 +51,25 @@ class MyJobListView(generics.ListAPIView):
 class JobRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     """
     GET:
-    - View specific job by ID.
+    - View specific job by ID (respecting role and subscription rules).
 
-    PUT/PATCH:
-    - Update a job (only if you are the owner).
-
-    DELETE:
-    - Delete a job (only if you are the owner).
+    PUT/PATCH/DELETE:
+    - Modify or delete a job (only if authenticated user is the owner).
     """
-    queryset = Job.objects.all()
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if self.request.method in permissions.SAFE_METHODS:
+            if user.role in ['client', 'advertiser']:
+                return Job.objects.all()
+            if user.role == 'fundi':
+                if not user.is_on_trial and not user.is_subscribed:
+                    raise PermissionDenied("Subscription required to view jobs.")
+                return Job.objects.filter(is_active=True)
+            return Job.objects.none()
+        return Job.objects.filter(client=user)
 
     def perform_update(self, serializer):
         serializer.save(client=self.request.user)
