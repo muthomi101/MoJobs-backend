@@ -54,16 +54,8 @@ class AccountsTestCase(TestCase):
         self.client.post("/api/accounts/register/", self.fundi_data, format="json")
         user = User.objects.first()
         user.date_joined = timezone.now() - timedelta(days=10)  # past trial
+        user.subscription_end = timezone.now() + timedelta(days=25)
         user.save()
-
-        payment = Payment.objects.create(
-            user=user,
-            amount=200,
-            purpose="subscription",
-            status="Completed"
-        )
-        payment.created_at = timezone.now() - timedelta(days=5)
-        payment.save()
 
         response = self.client.get("/api/accounts/fundis/")
         self.assertEqual(len(response.data), 1)
@@ -72,17 +64,16 @@ class AccountsTestCase(TestCase):
         self.client.post("/api/accounts/register/", self.fundi_data, format="json")
         user = User.objects.first()
         user.date_joined = timezone.now() - timedelta(days=40)
+        user.trial_ends = timezone.now() - timedelta(days=30)
+        user.subscription_end = timezone.now() - timedelta(days=1)
         user.save()
-
-        payment = Payment.objects.create(
-            user=user,
-            amount=200,
-            purpose="subscription",
-            status="Completed"
-        )
-        payment.created_at = timezone.now() - timedelta(days=31)
-        payment.save()
 
         response = self.client.get("/api/accounts/fundis/")
         self.assertEqual(len(response.data), 0)
+
+    def test_health_check(self):
+        response = self.client.get("/api/accounts/health/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {"status": "ok"})
+
 
