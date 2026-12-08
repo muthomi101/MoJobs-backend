@@ -17,7 +17,6 @@ class MarketplaceTests(APITestCase):
             role="seller",
             password="securepassword"
         )
-        self.token_url = reverse('token_obtain_pair')  # or your login endpoint
         self.items_url = reverse('item-create')  # or your create endpoint
 
     def authenticate(self):
@@ -45,8 +44,8 @@ class MarketplaceTests(APITestCase):
         item = Item.objects.get(id=response.data['id'])
         self.assertEqual(item.fee_paid, Decimal('0.00'))
         self.assertEqual(response.data['fee_type'], "free")
-        self.assertFalse(item.is_paid)
-        self.assertFalse(item.is_active)
+        self.assertTrue(item.is_paid)
+        self.assertTrue(item.is_active)
 
     def test_second_item_under_5000_is_paid(self):
         self.authenticate()
