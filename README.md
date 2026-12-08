@@ -1,41 +1,45 @@
 # MoJobs Backend
 
-MoJobs is a Django REST Framework backend for a localized digital marketplace covering gig work, job dispatch, business advertising, and peer-to-peer commerce. The repository is organized as a modular Django monolith: each business domain is a Django app, with project configuration in `ajirinow/`.
+MoJobs is a Django REST Framework backend for a localized digital marketplace covering gig work, job dispatch, business advertising, and peer-to-peer commerce. The codebase is divided into a Django project package and feature-focused applications.
 
-## What’s in the repository
+## Repository structure
 
 | Path | Responsibility |
 | --- | --- |
-| `ajirinow/` | Django project settings, root URL configuration, and WSGI/ASGI entry points. |
-| `accounts/` | User and account APIs; defines the project’s custom user model. |
-| `jobs/` | Job-related API and domain logic. |
-| `ads/` | Advertising API and domain logic. |
-| `marketplace/` | Marketplace API and domain logic. |
-| `payments/` | Payment records and payment-related API. |
-| `mpesa/` | Safaricom Daraja integration and callback handling. |
+| `ajirinow/` | Django project configuration, root URL routing, health check, and WSGI/ASGI entry points. |
+| `accounts/` | User and account APIs, custom user model, serializers, and tests. |
+| `jobs/` | Job API, job domain logic, serializers, and tests. |
+| `ads/` | Advertising API, domain logic, serializers, and tests. |
+| `marketplace/` | Marketplace API, domain logic, serializers, and tests. |
+| `payments/` | Payment records and APIs, serializers, and tests. |
+| `mpesa/` | Safaricom Daraja integration, STK Push, callback handling, transaction tracking, and tests. |
+| `gemini/` | Project guidance and playbooks for local seeding, payment/M-Pesa idempotency, and Swagger synchronization. |
+| `.github/workflows/ci.yml` | GitHub Actions continuous integration workflow. |
 | `manage.py` | Django management commands. |
-| `requirements.txt` | Pinned Python dependencies. |
-| `Dockerfile`, `docker-compose.yml` | Container image and a Compose service definition. |
+| `requirements.txt` | Python dependencies. |
+| `Dockerfile` | Container image and Gunicorn startup configuration. |
+| `docker-compose.yml` | Local backend and PostgreSQL services, persistent database volume, startup dependency, and health checks. |
+| `docker-compose.prod.yml` | Production Compose override, using `.env.prod` and removing local-development mounts and dependencies. |
 | `render.yml`, `Procfile` | Render and Procfile-based deployment configuration. |
-| `.env-example` | Names and examples of environment variables used by the app. |
+| `.env-example` | Example environment variables for local setup. |
 
-Each app contains its own routes, views and models; several apps also include serializers, migrations and Django tests. The top-level API routes are registered in `ajirinow/urls.py`.
+Each application contains its own models, routes, views, migrations, and tests; apps with API representations also have serializers. Top-level routes are registered in `ajirinow/urls.py`.
 
 ## Technology
 
-- Python 3.11 (container image) and Django 5.2
-- Django REST Framework
-- PostgreSQL (`psycopg2-binary`); database URLs are parsed with `dj-database-url`
-- Django REST Framework token authentication
+- Python 3.11 and Django 5.2
+- Django REST Framework and token authentication
+- PostgreSQL with `psycopg2-binary` and `dj-database-url`
 - `drf-yasg` for Swagger UI and ReDoc
-- Cloudinary for media storage and WhiteNoise for static files
-- Safaricom Daraja configuration for M-Pesa integration
-- Gunicorn for WSGI serving; Docker and Render deployment files are included
+- Cloudinary media storage and WhiteNoise static files
+- Safaricom Daraja M-Pesa integration
+- Gunicorn, Docker, Docker Compose, GitHub Actions, and Render deployment support
 
 ## API routes and documentation
 
 | API area | Prefix |
 | --- | --- |
+| Health check | `/health/` |
 | Accounts | `/api/accounts/` |
 | Jobs | `/api/jobs/` |
 | Ads | `/api/ads/` |
@@ -43,22 +47,34 @@ Each app contains its own routes, views and models; several apps also include se
 | Payments | `/api/payments/` |
 | Marketplace | `/api/marketplace/` |
 
-When the application is running, the interactive API documentation is available at:
+With the application running, API documentation is available at:
 
 - Swagger UI: `/swagger/`
 - ReDoc: `/redoc/`
 
-The accounts URL configuration is included at `/api/accounts/` in the project URL configuration. Use the app routes and generated API schema as the source of truth for individual operations and request payloads.
+Some internal project and schema strings retain the earlier AjiriNow identity; the product is now named MoJobs.
+
+## Payment and M-Pesa idempotency
+
+The payment flow includes safeguards against duplicate STK Push requests and repeated callbacks:
+
+- STK Push accepts an `X-Idempotency-Key` header or an `idempotency_key` request field. If neither is supplied, the server derives a key from the user, purpose, phone number, and amount.
+- Retrying an STK Push request with the same key returns the existing checkout/payment identifiers rather than initiating another request.
+- M-Pesa transaction identifiers are stored and protected by database uniqueness constraints.
+- Callback processing uses a database transaction and avoids applying completed or failed payment results more than once. Receipt numbers are recorded to identify duplicate callback deliveries.
+- Successful payments activate the relevant job or advertisement; payment model behavior also updates subscription or posting expiry dates.
+
+See `gemini/idempotency-mpesa.md` and `gemini/idempotency-payments.md` for the related playbooks.
 
 ## Local development
 
 ### Prerequisites
 
 - Python 3.11
-- PostgreSQL, running locally or available through a database URL
+- PostgreSQL, or Docker and Docker Compose
 - Git
 
-### Set up
+### Python setup
 
 ```bash
 git clone https://github.com/muthomi101/MoJobs-backend.git
@@ -67,52 +83,79 @@ cd MoJobs-backend
 python -m venv .venv
 # macOS/Linux
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 cp .env-example .env
 ```
 
-Edit `.env` with a Django secret key and your local database connection. The settings load `.env` from the working directory. For local PostgreSQL credentials, set `USE_DB_URL=false` and provide `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`. Alternatively, set `USE_DB_URL=true` and provide `DATABASE_URL` for a PostgreSQL connection URL.
+Configure `.env` for your environment. Use `USE_DB_URL=false` with the `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` fields for separate PostgreSQL settings, or `USE_DB_URL=true` with `DATABASE_URL`. Configure the relevant M-Pesa (`MPESA_*`, `CALLBACK_URL`) and Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) values when using those integrations. Set a secure `SECRET_KEY` and appropriate `DEBUG` value. Never commit real credentials.
 
-For integrations, set the relevant `MPESA_*` and `CALLBACK_URL` values. Cloudinary-backed media storage uses `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Keep real credentials out of source control; use sandbox credentials during integration development.
-
-Apply database migrations and start Django’s development server:
+Apply migrations and start the development server:
 
 ```bash
 python manage.py migrate
 python manage.py runserver
 ```
 
-The API will be available at `http://127.0.0.1:8000/`. To create an admin account, run:
+The API is available at `http://127.0.0.1:8000/`. Create an administrator with:
 
 ```bash
 python manage.py createsuperuser
 ```
 
-## Tests and useful commands
+### Run with Docker Compose
 
-Run the Django test suite across installed applications with:
+The default Compose file starts PostgreSQL and the backend, persists database data in a named volume, waits for the database health check, and checks the backend health endpoint:
 
 ```bash
-python manage.py test
+cp .env-example .env
+# Set DB_NAME, DB_USER, DB_PASSWORD and other required values in .env
+docker compose up --build
 ```
 
-Other commonly used Django commands:
+The development Compose configuration bind-mounts the project into the backend container. This is intended for local development.
+
+### Production Compose configuration
+
+`docker-compose.prod.yml` is an override for the base Compose configuration. It switches the backend to `.env.prod` and removes the local source bind mount and base service dependencies. Provide production environment values and a reachable production database before starting it:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+```
+
+The production override does not start a database service; configure the production database separately. Review the Compose configuration, secrets, database connectivity, allowed hosts, and Django security settings for your deployment environment before exposing the service.
+
+## Tests and checks
+
+Tests are present in each of the feature applications: `accounts`, `ads`, `jobs`, `marketplace`, `mpesa`, and `payments`. Run the full suite with:
+
+```bash
+python manage.py test --noinput
+```
+
+Useful checks include:
 
 ```bash
 python manage.py check
-python manage.py makemigrations
+python manage.py makemigrations --check --dry-run
 python manage.py migrate
 python manage.py collectstatic --noinput
 ```
 
-Tests are present in the Django apps. Run the suite before merging or deploying changes that affect application behavior or data models.
+Run the tests and checks before merging or deploying changes that affect application behavior or database models.
 
-## Docker
+## CI/CD
 
-The Dockerfile builds a Python 3.11 image and starts Gunicorn on port `8000`. Build and run it with a configured `.env` file and a reachable PostgreSQL database:
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main` and `develop`, and on pull requests targeting `main`. It provisions PostgreSQL 16, sets up Python 3.11, installs dependencies, determines affected app test targets from changed files, runs targeted tests where possible (or the full suite for project-wide changes), and checks Django configuration and migration consistency.
+
+The workflow reads database, Django secret-key, and Cloudinary configuration from GitHub Actions repository secrets. Configure the secrets referenced by the workflow in the repository settings for CI runs.
+
+## Docker image and deployment
+
+The `Dockerfile` builds the Python 3.11 application image and starts Gunicorn on port `8000`. Build and run it with a configured environment file and reachable PostgreSQL database:
 
 ```bash
 docker build -t mojobs-backend .
@@ -125,18 +168,14 @@ Run migrations against the same configured database before serving traffic:
 docker run --rm --env-file .env mojobs-backend python manage.py migrate
 ```
 
-`docker-compose.yml` currently defines only the `backend` service; it does not provision PostgreSQL and contains a placeholder `DATABASE_URL`. Configure a real database connection before using Compose.
+The repository also includes `render.yml` and a `Procfile` for deployment configurations. Before production deployment, set `DEBUG=False`, restrict `ALLOWED_HOSTS`, use HTTPS, and keep production credentials outside source control.
 
-## Deployment and production configuration
+## Project playbooks
 
-The repository includes a Render web-service definition in `render.yml` and a Gunicorn `Procfile`. The Render file currently specifies a Python service on the free plan, installs `requirements.txt`, and starts `gunicorn ajirinow.wsgi`. These files describe deployment entry points; they do not by themselves provision or secure production infrastructure. Configure production secrets and a managed PostgreSQL database through the hosting provider’s environment settings.
+The `gemini/` directory contains additional project instructions:
 
-**Review the Django security settings before deploying to production.** In the checked-in settings, `DEBUG` defaults to `True` and `ALLOWED_HOSTS` is `['*']`; set `DEBUG=False` and restrict allowed hosts to the deployed domains as part of production hardening. Review Django’s deployment checklist, HTTPS/proxy and CSRF settings, CORS origins, database backups, and credential rotation for your hosting environment. Never use development or Daraja sandbox credentials for live payments.
-
-## Automation status
-
-No GitHub Actions workflow is present in the repository at this time. Tests can be run locally with `python manage.py test`; CI automation can be added separately when a workflow is defined.
-
-## Project history
-
-The Django project package and some integration names retain the earlier AjiriNow identity while the product is now named MoJobs.
+- `gemini/GEMINI.md` — repository/project guidance
+- `gemini/idempotency-mpesa.md` — M-Pesa idempotency workflow
+- `gemini/idempotency-payments.md` — payment idempotency workflow
+- `gemini/seed-local.md` — local seed-data guidance
+- `gemini/sync-swagger.md` — API documentation synchronization guidance
