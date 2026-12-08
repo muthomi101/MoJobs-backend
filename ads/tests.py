@@ -8,6 +8,8 @@ from ads.models import Ad
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from datetime import timedelta
+from unittest.mock import patch
+
 
 class AdsTestCase(TestCase):
     def setUp(self):
@@ -19,62 +21,69 @@ class AdsTestCase(TestCase):
             password="adpass123",
             role="advertiser"
         )
-        self.token = self.client.post("/api/accounts/login/", {
+        token = self.client.post("/api/accounts/login/", {
             "phone_number": "0700111222",
             "password": "adpass123"
         }).data["token"]
 
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
 
-    def test_post_ad_fails_without_payment(self):
+    @patch("cloudinary.uploader.upload_resource", return_value="test_public_id")
+    def test_post_ad_success(self, mock_upload):
         image = SimpleUploadedFile("ad.jpg", b"file_content", content_type="image/jpeg")
         response = self.client.post("/api/ads/", {
-            "title": "No Pay Ad",
+            "title": "Test Ad",
             "description": "Test description",
             "image": image
         }, format="multipart")
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        ad = Ad.objects.last()
+        self.assertEqual(ad.title, "Test Ad")
+        self.assertFalse(ad.is_active)
 
-    #def test_post_ad_success_with_payment(self):
-        # Step 1: Try posting an ad without payment (should fail)
-      #  image = SimpleUploadedFile("ad.jpg", b"file_content", content_type="image/jpeg")
-        #response = self.client.post("/api/ads/", {
-       #     "title": "Pending Ad",
-     #       "description": "Awaiting payment",
-     #       "image": image
-    #    }, format="multipart")
-   #     self.assertEqual(response.status_code, 400)
-#
-        # Step 2: Simulate payment
-     #   Payment.objects.create(
-    #        user=self.user,
- #           amount=500,
-       #     purpose="post_ad",
-  #          status="Completed"
-     #   )
+    def test_activate_ad_after_payment(self):
+        ad = Ad.objects.create(
+            client=self.user,
+            title="Pending Ad",
+            description="Awaiting payment",
+            image="ads/test.jpg",
+            is_active=False
+        )
 
-        # Step 3: Retry posting the ad
-     #   image = SimpleUploadedFile("paid_ad.jpg", b"file_content", content_type="image/jpeg")
-    #    response = self.client.post("/api/ads/", {
-   #         "title": "Paid Ad",
-        #    "description": "Test paid ad",
-    #        "image": image
-      #  }, format="multipart")
+        payment = Payment.objects.create(
+            user=self.user,
+            amount=500,
+            purpose="post_ad",
+            status="Completed"
+        )
 
-     #   self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-#
-     #   ad = Ad.objects.last()
-      #  self.assertTrue(ad.is_active)
-       # self.assertIsNotNone(ad.expires_at)
+        ad.payment = payment
+        ad.activate()
+
+        ad.refresh_from_db()
+        self.assertTrue(ad.is_active)
+        self.assertIsNotNone(ad.expires_at)
 
     def test_ad_auto_expiry(self):
         ad = Ad.objects.create(
             client=self.user,
             title="Old Ad",
             description="Should expire",
+            image="ads/test.jpg",
             is_active=True,
             expires_at=timezone.now() - timedelta(days=1)
         )
         ad.refresh_from_db()
         self.assertFalse(ad.is_active)
 
+    def test_my_ads_view(self):
+        Ad.objects.create(
+            client=self.user,
+            title="My Ad",
+            description="User ad",
+            image="ads/test.jpg",
+            is_active=True
+        )
+        response = self.client.get("/api/ads/mine/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)

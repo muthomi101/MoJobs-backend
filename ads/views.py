@@ -1,22 +1,21 @@
 from rest_framework import generics, permissions
+from django.utils import timezone
 from .models import Ad
 from .serializers import AdSerializer
 
 
-from django.utils import timezone
-
 class AdListCreateView(generics.ListCreateAPIView):
+    """
+    GET: List all active ads (automatically deactivating expired ones).
+    POST: Create a new ad (inactive until payment).
+    """
     queryset = Ad.objects.all()
     serializer_class = AdSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
     def get_queryset(self):
-        # Deactivate expired ads before returning
-        expired_ads = Ad.objects.filter(is_active=True, expires_at__lt=timezone.now())
-        for ad in expired_ads:
-            ad.is_active = False
-            ad.save()
-
+        # Deactivate expired ads efficiently
+        Ad.objects.filter(is_active=True, expires_at__lt=timezone.now()).update(is_active=False)
         return Ad.objects.filter(is_active=True)
 
     def perform_create(self, serializer):
@@ -57,4 +56,3 @@ class AdDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_serializer_context(self):
         return {'request': self.request}
-
