@@ -11,6 +11,8 @@ from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 
 _ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'error': openapi.Schema(type=openapi.TYPE_STRING)})
+# DRF serializer.errors shape: {field_name: [error, ...]} (not {"error": ...})
+_VALIDATION_ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, additional_properties=openapi.Schema(type=openapi.TYPE_ARRAY, items=openapi.Schema(type=openapi.TYPE_STRING)))
 _MESSAGE_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'message': openapi.Schema(type=openapi.TYPE_STRING)})
 _TOKEN_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'token': openapi.Schema(type=openapi.TYPE_STRING)})
 _LOGIN_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'phone_number': openapi.Schema(type=openapi.TYPE_STRING), 'password': openapi.Schema(type=openapi.TYPE_STRING, format='password')}, required=['phone_number', 'password'])
@@ -21,7 +23,7 @@ _PUBLIC_FUNDI_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'id'
 # User Registration / Login
 # --------------------------
 class RegisterView(APIView):
-    @swagger_auto_schema(tags=['Accounts'], request_body=UserSerializer, responses={201: UserSerializer, 400: _ERROR_SCHEMA})
+    @swagger_auto_schema(tags=['Accounts'], request_body=UserSerializer, responses={201: UserSerializer, 400: _VALIDATION_ERROR_SCHEMA})
     def post(self, request):
         serializer = UserSerializer(data=request.data)
         if serializer.is_valid():
@@ -56,7 +58,7 @@ class FundiProfileView(APIView):
         serializer = FundiProfileSerializer(profile)
         return Response(serializer.data)
 
-    @swagger_auto_schema(tags=['Accounts'], request_body=FundiProfileSerializer, responses={200: FundiProfileSerializer, 400: _ERROR_SCHEMA, 403: _ERROR_SCHEMA})
+    @swagger_auto_schema(tags=['Accounts'], request_body=FundiProfileSerializer, responses={200: FundiProfileSerializer, 400: _VALIDATION_ERROR_SCHEMA, 403: _ERROR_SCHEMA})
     def put(self, request):
         if request.user.role != 'fundi':
             return Response({"error": "Not authorized"}, status=403)
@@ -76,7 +78,7 @@ class FundiDeleteView(APIView):
         if request.user.role != 'fundi':
             return Response({"error": "Not authorized"}, status=403)
         request.user.delete()
-        return Response({"message": "Account deleted"}, status=204)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 # --------------------------
 # Seller CRUD
@@ -92,7 +94,7 @@ class SellerProfileView(APIView):
         serializer = SellerProfileSerializer(profile)
         return Response(serializer.data)
 
-    @swagger_auto_schema(tags=['Accounts'], request_body=SellerProfileSerializer, responses={200: SellerProfileSerializer, 400: _ERROR_SCHEMA, 403: _ERROR_SCHEMA})
+    @swagger_auto_schema(tags=['Accounts'], request_body=SellerProfileSerializer, responses={200: SellerProfileSerializer, 400: _VALIDATION_ERROR_SCHEMA, 403: _ERROR_SCHEMA})
     def put(self, request):
         if request.user.role != 'seller':
             return Response({"error": "Not a seller"}, status=403)
@@ -111,7 +113,7 @@ class SellerDeleteView(APIView):
         if request.user.role != 'seller':
             return Response({"error": "Not a seller"}, status=403)
         request.user.delete()
-        return Response({"message": "Seller account deleted"}, status=204)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 # --------------------------
 # Client CRUD

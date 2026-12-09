@@ -20,6 +20,9 @@ class JobListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        # drf-yasg calls get_queryset() on a fake view during schema generation
+        # (no real user); skip DB/auth access then. Same guard in the other
+        # get_queryset() overrides in this file.
         if getattr(self, 'swagger_fake_view', False):
             return Job.objects.none()
         user = self.request.user

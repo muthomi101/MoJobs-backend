@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 
-_HEALTH_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'env': openapi.Schema(type=openapi.TYPE_STRING), 'server': openapi.Schema(type=openapi.TYPE_STRING), 'db': openapi.Schema(type=openapi.TYPE_STRING), 'db_attempts': openapi.Schema(type=openapi.TYPE_INTEGER), 'db_error': openapi.Schema(type=openapi.TYPE_STRING)})
+_HEALTH_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'env': openapi.Schema(type=openapi.TYPE_STRING), 'server': openapi.Schema(type=openapi.TYPE_STRING), 'db': openapi.Schema(type=openapi.TYPE_STRING), 'db_attempts': openapi.Schema(type=openapi.TYPE_INTEGER), 'db_error': openapi.Schema(type=openapi.TYPE_STRING, description='Database exception class name only (never the message); present only outside production when the database is unavailable')})
 
 
 def _get_runtime_env() -> str:

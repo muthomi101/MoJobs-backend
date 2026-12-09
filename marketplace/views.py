@@ -97,6 +97,8 @@ class MyItemsListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        # drf-yasg calls get_queryset() on a fake view during schema generation
+        # (no real user/seller_profile); skip DB access then.
         if getattr(self, 'swagger_fake_view', False):
             return Item.objects.none()
         try:
