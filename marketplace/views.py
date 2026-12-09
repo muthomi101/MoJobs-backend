@@ -97,6 +97,8 @@ class MyItemsListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Item.objects.none()
         try:
             return Item.objects.filter(seller=self.request.user.seller_profile)
         except SellerProfile.DoesNotExist:

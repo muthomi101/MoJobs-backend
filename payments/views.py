@@ -4,8 +4,15 @@ from rest_framework.permissions import IsAuthenticated
 
 from jobs.models import Job
 from ads.models import Ad
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+
+_ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'error': openapi.Schema(type=openapi.TYPE_STRING)})
+_JOB_STATUS_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'purpose': openapi.Schema(type=openapi.TYPE_STRING), 'post_expiry_date': openapi.Schema(type=openapi.TYPE_STRING, format='date')})
+_AD_STATUS_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING)})
 
 
+@swagger_auto_schema(method='get', tags=['Payments'], manual_parameters=[openapi.Parameter('job_id', openapi.IN_QUERY, type=openapi.TYPE_INTEGER, required=True, description='ID of the job owned by the authenticated user')], responses={200: _JOB_STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _AD_STATUS_SCHEMA})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def job_payment_status(request):
@@ -29,6 +36,7 @@ def job_payment_status(request):
         return Response({"status": "NotFound"}, status=404)
 
 
+@swagger_auto_schema(method='get', tags=['Payments'], manual_parameters=[openapi.Parameter('ad_id', openapi.IN_QUERY, type=openapi.TYPE_INTEGER, required=True, description='ID of the ad owned by the authenticated user')], responses={200: _AD_STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _AD_STATUS_SCHEMA})
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def ad_payment_status(request):

@@ -7,11 +7,21 @@ from django.contrib.auth.hashers import make_password
 from django.shortcuts import get_object_or_404
 from .models import User, FundiProfile, ClientProfile
 from .serializers import UserSerializer, FundiProfileSerializer, SellerProfileSerializer
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+
+_ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'error': openapi.Schema(type=openapi.TYPE_STRING)})
+_MESSAGE_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'message': openapi.Schema(type=openapi.TYPE_STRING)})
+_TOKEN_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'token': openapi.Schema(type=openapi.TYPE_STRING)})
+_LOGIN_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'phone_number': openapi.Schema(type=openapi.TYPE_STRING), 'password': openapi.Schema(type=openapi.TYPE_STRING, format='password')}, required=['phone_number', 'password'])
+_RESET_PASSWORD_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'phone_number': openapi.Schema(type=openapi.TYPE_STRING), 'id_number': openapi.Schema(type=openapi.TYPE_STRING), 'new_password': openapi.Schema(type=openapi.TYPE_STRING, format='password')}, required=['phone_number', 'id_number', 'new_password'])
+_PUBLIC_FUNDI_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'id': openapi.Schema(type=openapi.TYPE_INTEGER), 'name': openapi.Schema(type=openapi.TYPE_STRING), 'skills': openapi.Schema(type=openapi.TYPE_STRING), 'location': openapi.Schema(type=openapi.TYPE_STRING), 'rate_note': openapi.Schema(type=openapi.TYPE_STRING), 'is_available': openapi.Schema(type=openapi.TYPE_BOOLEAN), 'phone_number': openapi.Schema(type=openapi.TYPE_STRING)})
 
 # --------------------------
 # User Registration / Login
 # --------------------------
 class RegisterView(APIView):
+    @swagger_auto_schema(tags=['Accounts'], request_body=UserSerializer, responses={201: UserSerializer, 400: _ERROR_SCHEMA})
     def post(self, request):
         serializer = UserSerializer(data=request.data)
         if serializer.is_valid():
@@ -20,6 +30,7 @@ class RegisterView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class LoginView(APIView):
+    @swagger_auto_schema(tags=['Accounts'], request_body=_LOGIN_SCHEMA, responses={200: _TOKEN_SCHEMA, 400: _ERROR_SCHEMA})
     def post(self, request):
         phone = request.data.get('phone_number')
         password = request.data.get('password')
@@ -36,6 +47,7 @@ class LoginView(APIView):
 class FundiProfileView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @swagger_auto_schema(tags=['Accounts'], responses={200: FundiProfileSerializer, 403: _ERROR_SCHEMA})
     def get(self, request):
         if request.user.role != 'fundi':
             return Response({"error": "Not authorized"}, status=403)
@@ -44,6 +56,7 @@ class FundiProfileView(APIView):
         serializer = FundiProfileSerializer(profile)
         return Response(serializer.data)
 
+    @swagger_auto_schema(tags=['Accounts'], request_body=FundiProfileSerializer, responses={200: FundiProfileSerializer, 400: _ERROR_SCHEMA, 403: _ERROR_SCHEMA})
     def put(self, request):
         if request.user.role != 'fundi':
             return Response({"error": "Not authorized"}, status=403)
@@ -58,6 +71,7 @@ class FundiProfileView(APIView):
 class FundiDeleteView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @swagger_auto_schema(tags=['Accounts'], responses={204: openapi.Response(description='Account deleted'), 403: _ERROR_SCHEMA})
     def delete(self, request):
         if request.user.role != 'fundi':
             return Response({"error": "Not authorized"}, status=403)
@@ -70,6 +84,7 @@ class FundiDeleteView(APIView):
 class SellerProfileView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @swagger_auto_schema(tags=['Accounts'], responses={200: SellerProfileSerializer, 403: _ERROR_SCHEMA})
     def get(self, request):
         if request.user.role != 'seller':
             return Response({"error": "Not a seller"}, status=403)
@@ -77,6 +92,7 @@ class SellerProfileView(APIView):
         serializer = SellerProfileSerializer(profile)
         return Response(serializer.data)
 
+    @swagger_auto_schema(tags=['Accounts'], request_body=SellerProfileSerializer, responses={200: SellerProfileSerializer, 400: _ERROR_SCHEMA, 403: _ERROR_SCHEMA})
     def put(self, request):
         if request.user.role != 'seller':
             return Response({"error": "Not a seller"}, status=403)
@@ -90,6 +106,7 @@ class SellerProfileView(APIView):
 class SellerDeleteView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @swagger_auto_schema(tags=['Accounts'], responses={204: openapi.Response(description='Seller account deleted'), 403: _ERROR_SCHEMA})
     def delete(self, request):
         if request.user.role != 'seller':
             return Response({"error": "Not a seller"}, status=403)
@@ -107,6 +124,7 @@ class ClientRegisterView(generics.CreateAPIView):
 class ClientLoginView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @swagger_auto_schema(tags=['Accounts'], request_body=_LOGIN_SCHEMA, responses={200: _TOKEN_SCHEMA, 401: _ERROR_SCHEMA})
     def post(self, request):
         phone_number = request.data.get("phone_number")
         password = request.data.get("password")
@@ -132,6 +150,7 @@ class ClientMeView(generics.RetrieveUpdateDestroyAPIView):
 # Reset Passwords
 # --------------------------
 class FundiResetPasswordView(APIView):
+    @swagger_auto_schema(tags=['Accounts'], request_body=_RESET_PASSWORD_SCHEMA, responses={200: _MESSAGE_SCHEMA, 400: _ERROR_SCHEMA})
     def post(self, request):
         phone = request.data.get("phone_number")
         id_number = request.data.get("id_number")
@@ -147,6 +166,7 @@ class FundiResetPasswordView(APIView):
             return Response({"error": "Invalid phone number or ID number"}, status=400)
 
 class ClientResetPasswordView(APIView):
+    @swagger_auto_schema(tags=['Accounts'], request_body=_RESET_PASSWORD_SCHEMA, responses={200: _MESSAGE_SCHEMA, 400: _ERROR_SCHEMA})
     def post(self, request):
         phone = request.data.get("phone_number")
         id_number = request.data.get("id_number")
@@ -165,6 +185,7 @@ class ClientResetPasswordView(APIView):
 # Public Fundi list/detail
 # --------------------------
 class FundiPublicList(APIView):
+    @swagger_auto_schema(tags=['Accounts'], responses={200: openapi.Schema(type=openapi.TYPE_ARRAY, items=_PUBLIC_FUNDI_SCHEMA)})
     def get(self, request):
         profiles = FundiProfile.objects.select_related('user').filter(user__role='fundi')
         visible_fundis = [
@@ -184,6 +205,7 @@ class FundiPublicList(APIView):
         return Response(data)
 
 class FundiPublicDetail(APIView):
+    @swagger_auto_schema(tags=['Accounts'], responses={200: _PUBLIC_FUNDI_SCHEMA, 404: _ERROR_SCHEMA})
     def get(self, request, pk):
         user = get_object_or_404(User, id=pk, role='fundi')
         profile = user.fundi_profile

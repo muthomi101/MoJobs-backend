@@ -11,6 +11,14 @@ from .models import MpesaTransaction
 from payments.models import Payment
 from jobs.models import Job
 from ads.models import Ad
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+
+_ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'error': openapi.Schema(type=openapi.TYPE_STRING)})
+_STKPUSH_REQUEST_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'purpose': openapi.Schema(type=openapi.TYPE_STRING, enum=['subscription', 'post_job', 'post_ad']), 'phone': openapi.Schema(type=openapi.TYPE_STRING), 'idempotency_key': openapi.Schema(type=openapi.TYPE_STRING)}, required=['purpose', 'phone'])
+_STKPUSH_RESPONSE_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'message': openapi.Schema(type=openapi.TYPE_STRING), 'checkout_id': openapi.Schema(type=openapi.TYPE_STRING), 'payment_id': openapi.Schema(type=openapi.TYPE_INTEGER)})
+_CALLBACK_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'Body': openapi.Schema(type=openapi.TYPE_OBJECT, properties={'stkCallback': openapi.Schema(type=openapi.TYPE_OBJECT, properties={'MerchantRequestID': openapi.Schema(type=openapi.TYPE_STRING), 'CheckoutRequestID': openapi.Schema(type=openapi.TYPE_STRING), 'ResultCode': openapi.Schema(type=openapi.TYPE_INTEGER), 'ResultDesc': openapi.Schema(type=openapi.TYPE_STRING), 'CallbackMetadata': openapi.Schema(type=openapi.TYPE_OBJECT)})})})
+_CALLBACK_RESPONSE_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'ResultCode': openapi.Schema(type=openapi.TYPE_INTEGER), 'ResultDesc': openapi.Schema(type=openapi.TYPE_STRING)})
 
 PURPOSE_AMOUNTS = {
     "subscription": 200,
@@ -21,6 +29,7 @@ PURPOSE_AMOUNTS = {
 class STKPushView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(tags=['Mpesa'], request_body=_STKPUSH_REQUEST_SCHEMA, manual_parameters=[openapi.Parameter('X-Idempotency-Key', openapi.IN_HEADER, type=openapi.TYPE_STRING, required=False, description='Optional idempotency key; defaults to user-purpose-phone-amount')], responses={200: _STKPUSH_RESPONSE_SCHEMA, 400: _ERROR_SCHEMA, 500: _ERROR_SCHEMA})
     def post(self, request):
         user = request.user
         purpose = request.data.get("purpose")
@@ -92,6 +101,7 @@ class STKPushView(APIView):
 
 
 @csrf_exempt
+@swagger_auto_schema(method='post', tags=['Mpesa'], request_body=_CALLBACK_SCHEMA, responses={200: _CALLBACK_RESPONSE_SCHEMA})
 @api_view(['POST'])
 def mpesa_callback(request):
     data = request.data

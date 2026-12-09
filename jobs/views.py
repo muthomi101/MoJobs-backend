@@ -20,6 +20,8 @@ class JobListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Job.objects.none()
         user = self.request.user
 
         if user.role in ['client', 'advertiser']:
@@ -45,6 +47,8 @@ class MyJobListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Job.objects.none()
         return Job.objects.filter(client=self.request.user).order_by('-created_at')
 
 
@@ -60,6 +64,8 @@ class JobRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Job.objects.none()
         user = self.request.user
         if self.request.method in permissions.SAFE_METHODS:
             if user.role in ['client', 'advertiser']:

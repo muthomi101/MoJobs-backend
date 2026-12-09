@@ -7,6 +7,10 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
+
+_HEALTH_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'env': openapi.Schema(type=openapi.TYPE_STRING), 'server': openapi.Schema(type=openapi.TYPE_STRING), 'db': openapi.Schema(type=openapi.TYPE_STRING), 'db_attempts': openapi.Schema(type=openapi.TYPE_INTEGER), 'db_error': openapi.Schema(type=openapi.TYPE_STRING)})
 
 
 def _get_runtime_env() -> str:
@@ -55,6 +59,7 @@ def _check_database_with_retries(
     return False, max_attempts, last_error
 
 
+@swagger_auto_schema(method='get', tags=['Health'], responses={200: _HEALTH_SCHEMA, 503: _HEALTH_SCHEMA})
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_check(request):

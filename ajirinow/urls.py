@@ -12,7 +12,7 @@ schema_view = get_yasg_view(
     openapi.Info(
         title="AjiriNow API",
         default_version="v1",
-        description="API documentation for the AjiriNow platform",
+        description="API documentation for the AjiriNow platform. Authenticated endpoints require DRF Token authentication: send the token-key returned by a login endpoint as \"Authorization: Token <token-key>\" (see the Authorize button).",
         contact=openapi.Contact(email="support@ajirinow.co.ke"),
     ),
     public=True,

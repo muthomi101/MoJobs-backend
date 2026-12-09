@@ -223,3 +223,13 @@ CORS_ALLOW_METHODS = [
     "PUT",
 ]
 
+SWAGGER_SETTINGS = {
+    'SECURITY_DEFINITIONS': {
+        'Token': {
+            'type': 'apiKey',
+            'name': 'Authorization',
+            'in': 'header',
+            'description': 'DRF Token authentication key returned by login endpoints, sent as: Token <token-key>',
+        },
+    },
+}

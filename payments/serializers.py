@@ -4,5 +4,5 @@ from .models import Payment
 class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
-        fields = '__all__'
+        fields = ['id', 'user', 'phone', 'amount', 'merchant_request_id', 'checkout_request_id', 'status', 'description', 'purpose', 'created_at', 'post_expiry_date']
 
