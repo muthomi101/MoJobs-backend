@@ -188,7 +188,8 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
           DEBUG: "False"
-          ALLOWED_HOSTS: "localhost,127.0.0.1"
+          # 'testserver' is Django's RequestFactory HTTP_HOST in tests.
+          ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
         run: python .github/scripts/validate_openapi.py
 
   # ------------------------------------------------------------------
@@ -211,7 +212,7 @@ jobs:
       - name: Run Trivy vulnerability scan (advisory mode)
         uses: aquasecurity/trivy-action@master
         with:
-          image: "mojobs-backend:ci"
+          image-ref: "mojobs-backend:ci"
           format: "table"
           exit-code: "0"
           ignore-unfixed: "true"
@@ -241,6 +242,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Start services with Compose
+        env:
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
           cp .env-example .env
           docker compose up -d --build
