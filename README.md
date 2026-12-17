@@ -8,6 +8,7 @@ The service is organized as focused Django applications (`accounts`, `jobs`, `ad
 [![Django 5.2](https://img.shields.io/badge/django-5.2-green.svg)](https://www.djangoproject.com/)
 [![PostgreSQL](https://img.shields.io/badge/db-postgreSQL-blue.svg)](https://www.postgresql.org/)
 [![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-lightgrey.svg)](.github/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live: mojobs.vercel.app](https://img.shields.io/badge/live-mojobs.vercel.app-purple)](https://mojobs.vercel.app/)
 
 ## Origin story / problem solved
@@ -169,7 +170,7 @@ Implementation playbooks are in `gemini/idempotency-mpesa.md` and `gemini/idempo
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Accurate tech-stack badges (language, framework, DB, CI, license) | [ ] (no LICENSE file yet) |
+| 1 | Accurate tech-stack badges (language, framework, DB, CI, license) | [x] |
 | 2 | Origin story / real-world problem documented | [x] |
 | 3 | Senior engineering decisions with rationale | [x] |
 | 4 | Fail-fast config validation documented | [ ] (planned) |
@@ -190,14 +191,13 @@ Implementation playbooks are in `gemini/idempotency-mpesa.md` and `gemini/idempo
 
 | Area | Honest assessment |
 |---|---|
-| **License** | No `LICENSE` file present; no license badge can be claimed. Add one if the project is to be shared publicly. |
 | **Dockerfile hardening** | Single-stage build, runs as root, empty `.dockerignore`. Multi-stage + non-root user are planned. |
 | **Config validation** | `SECRET_KEY` can be `None`; `DEBUG` defaults `True`; `ALLOWED_HOSTS = ['*']`. Fail-fast startup validation is planned. |
 | **Graceful shutdown** | Not yet implemented in code (Gunicorn default `SIGTERM` behavior only). |
 | **Test coverage** | Tests exist but coverage is not measured; no coverage tool configured. |
 | **OpenAPI drift** | drf-yasg generates Swagger/ReDoc live; no CI job diffs the schema against a committed spec. |
-| **Security scanning** | No Trivy/dependency vulnerability scanning in CI yet. |
-| **Dependabot** | Not yet configured; dependency updates are manual. |
+| **Security scanning** | Trivy runs in advisory mode (exit 0); not yet blocking CI. |
+| **Dependabot** | Configured for weekly pip + Docker base image updates. |
 | **Observability** | No structured logging, metrics, or tracing integration documented. |
 | **Live URL** | Deployed at https://mojobs.vercel.app/ (build); production DB/credentials should be verified against the deployment platform's secret store. |
 
