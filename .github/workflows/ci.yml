@@ -262,6 +262,16 @@ jobs:
           echo "Backend did not become healthy" >&2
           exit 1
 
+      - name: "Debug: show container state and logs on failure"
+        if: failure()
+        run: |
+          echo "===== CONTAINER STATE ====="
+          docker compose ps --no-color 2>&1 || true
+          echo "===== BACKEND CONTAINER LOGS ====="
+          docker compose logs backend --no-color 2>&1 | tail -100 || true
+          echo "===== DB CONTAINER LOGS ====="
+          docker compose logs db --no-color 2>&1 | tail -50 || true
+
       - name: Run tests against Compose backend
         run: |
           docker compose exec -T backend python manage.py test --noinput
@@ -269,11 +279,3 @@ jobs:
       - name: Tear down services
         if: always()
         run: docker compose down -v
-
-      - name: "Debug: show backend container logs on failure"
-        if: failure()
-        run: |
-          echo "===== BACKEND CONTAINER LOGS ====="
-          docker compose logs backend --no-color 2>&1 | tail -100 || true
-          echo "===== DB CONTAINER LOGS ====="
-          docker compose logs db --no-color 2>&1 | tail -50 || true
