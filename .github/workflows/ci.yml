@@ -35,6 +35,11 @@ jobs:
   # ------------------------------------------------------------------
   test:
     runs-on: ubuntu-latest
+    # Dependabot PRs run with a read-only token and cannot access repository
+    # secrets (DB credentials, SECRET_KEY). Since Dependabot only bumps
+    # dependency versions and never changes application code, skip the
+    # secret-dependent test job here; main-branch CI validates on merge.
+    if: github.actor != 'dependabot[bot]' && github.actor != 'dependabot-preview[bot]'
 
     services:
       db:
@@ -149,6 +154,8 @@ jobs:
   # ------------------------------------------------------------------
   docs-validation:
     runs-on: ubuntu-latest
+    # Dependabot PRs cannot access repository secrets; skip here.
+    if: github.actor != 'dependabot[bot]' && github.actor != 'dependabot-preview[bot]'
     needs: test
 
     services:
@@ -224,6 +231,8 @@ jobs:
   # ------------------------------------------------------------------
   compose-integration:
     runs-on: ubuntu-latest
+    # Dependabot PRs cannot access repository secrets; skip here.
+    if: github.actor != 'dependabot[bot]' && github.actor != 'dependabot-preview[bot]'
     needs: [test]
 
     steps:
