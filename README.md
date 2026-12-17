@@ -1,41 +1,56 @@
 # MoJobs Backend
 
-Django REST Framework API for MoJobs, a localized marketplace covering job listings, gig work, business advertising, and peer-to-peer commerce. The service is organized as focused Django applications, backed by PostgreSQL, and includes a Safaricom Daraja M-Pesa payment integration.
+Django REST Framework API for MoJobs, a localized marketplace covering job listings, gig work, business advertising, and peer-to-peer commerce, with Safaricom Daraja M-Pesa payment integration.
+
+The service is organized as focused Django applications (`accounts`, `jobs`, `ads`, `marketplace`, `mpesa`, `payments`) backed by PostgreSQL. The Django project package retains the earlier AjiriNow name; the product is MoJobs.
+
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
+[![Django 5.2](https://img.shields.io/badge/django-5.2-green.svg)](https://www.djangoproject.com/)
+[![PostgreSQL](https://img.shields.io/badge/db-postgreSQL-blue.svg)](https://www.postgresql.org/)
+[![CI: GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-lightgrey.svg)](.github/workflows/ci.yml)
+[![Live: mojobs.vercel.app](https://img.shields.io/badge/live-mojobs.vercel.app-purple)](https://mojobs.vercel.app/)
+
+## Origin story / problem solved
+
+MoJobs is a Kenya-focused marketplace that connects job seekers, gig workers, advertisers, and buyers/sellers in one localized platform. The backend exposes the APIs that power the marketplace frontend: user accounts, job listings, advertisements, peer-to-peer commerce listings, payment records, and M-Pesa STK Push checkout with idempotent callback handling so retries and duplicate Daraja callbacks never double-charge or duplicate transactions.
 
 ## At a glance
 
-- **Backend:** Python 3.11, Django 5.2, Django REST Framework
-- **Database:** PostgreSQL
-- **Payments:** Safaricom Daraja STK Push and callbacks
-- **API documentation:** Swagger UI and ReDoc
-- **Local environment:** Docker Compose (recommended)
-- **CI:** GitHub Actions with PostgreSQL-backed checks and tests
+| Area | Detail |
+|---|---|
+| **Backend** | Python 3.11, Django 5.2.4, Django REST Framework |
+| **Database** | PostgreSQL (local via Compose; `DATABASE_URL` for production) |
+| **Payments** | Safaricom Daraja STK Push + callbacks, idempotency keys |
+| **API docs** | Swagger UI `/swagger/` and ReDoc `/redoc/` (drf-yasg) |
+| **Static/media** | Whitenoise (static), Cloudinary Storage (media) |
+| **Local environment** | Docker Compose (recommended) |
+| **CI** | GitHub Actions with PostgreSQL-backed checks and tests |
+| **Live URL** | https://mojobs.vercel.app/ |
 
 ## Architecture
 
 | Path | Responsibility |
-| --- | --- |
-| `ajirinow/` | Django project settings, root URL configuration, health endpoint, WSGI, and ASGI. |
-| `accounts/` | Custom user model and account APIs. |
-| `jobs/` | Job listings and job APIs. |
-| `ads/` | Advertising models and APIs. |
-| `marketplace/` | Marketplace and peer-to-peer commerce APIs. |
-| `payments/` | Payment records and payment status/expiry behavior. |
-| `mpesa/` | Daraja integration, STK Push, transaction records, and callback processing. |
-| `gemini/` | Engineering playbooks for local seeding, payment idempotency, and Swagger synchronization. |
-| `.github/workflows/ci.yml` | GitHub Actions validation pipeline. |
-| `Dockerfile` | Python application image and Gunicorn entry point. |
-| `docker-compose.yml` | Local backend and PostgreSQL services. |
-| `docker-compose.prod.yml` | Production Compose override for the backend service. |
-| `render.yml`, `Procfile` | Render and process-based deployment configuration. |
+|---|---|
+| `ajirinow/` | Django project settings, root URL config, health endpoint, WSGI/ASGI |
+| `accounts/` | Custom user model and account APIs |
+| `jobs/` | Job listings and job APIs |
+| `ads/` | Advertising models and APIs |
+| `marketplace/` | Marketplace and peer-to-peer commerce APIs |
+| `payments/` | Payment records and payment status/expiry behavior |
+| `mpesa/` | Daraja integration, STK Push, transaction records, callback processing |
+| `gemini/` | Engineering playbooks (local seeding, payment idempotency, Swagger sync) |
+| `.github/workflows/ci.yml` | GitHub Actions validation pipeline |
+| `Dockerfile` | Python application image and Gunicorn entry point |
+| `docker-compose.yml` | Local backend + PostgreSQL services |
+| `docker-compose.prod.yml` | Production Compose override for the backend service |
 
 Django apps own their models, routes, views, migrations, and tests. API apps also contain serializers. The project URL configuration is in `ajirinow/urls.py`.
 
 ## API
 
 | Area | Route |
-| --- | --- |
-| Health check | `/health/` |
+|---|---|
+| Health check (with DB ping) | `/health/` |
 | Accounts | `/api/accounts/` |
 | Jobs | `/api/jobs/` |
 | Ads | `/api/ads/` |
@@ -45,120 +60,146 @@ Django apps own their models, routes, views, migrations, and tests. API apps als
 | Swagger UI | `/swagger/` |
 | ReDoc | `/redoc/` |
 
-The Django project package retains the earlier AjiriNow name; the product is MoJobs.
+## Senior engineering decisions (the *why*)
 
-## Local development
+| Decision | Rationale |
+|---|---|
+| **Deny-by-default CORS** (`CORS_ALLOW_ALL_ORIGINS = False`) | Only explicitly allowlisted origins (production site, local dev, Capacitor) can reach the API; reduces cross-origin attack surface. |
+| **Health endpoint with DB ping** (`/health/`) | Load balancers and orchestrators need a real dependency check, not just "process is up." Runs `SELECT 1` against PostgreSQL with bounded retries and returns `503` when the database is unavailable. |
+| **Bounded DB retries in health check** | Avoids hanging health probes and leaking internal error details in production (`db_error` omitted in prod mode). |
+| **M-Pesa idempotency keys** | Daraja callbacks can be delivered more than once and clients retry. Deterministic idempotency keys plus DB uniqueness constraints make STK Push and callback processing safely retryable. |
+| **Transactional callback processing** | Terminal payment results are applied exactly once; duplicate deliveries are recognized and ignored. |
+| **Secrets from environment, `.env` gitignored** | `SECRET_KEY`, Daraja keys, Cloudinary keys, and DB credentials are never committed. CI writes `.env` from GitHub Actions secrets at runtime. |
+| **`dj-database-url` + `USE_DB_URL` toggle** | Same codebase runs against individual PG settings locally and a managed `DATABASE_URL` in production without forked settings files. |
+| **Whitenoise + Cloudinary** | Whitenoise serves compressed static files in production; Cloudinary offloads user media so the app container stays stateless. |
+| **TokenAuthentication as default DRF auth** | Stateless API auth suited to a mobile/web frontend; sessions are not relied on. |
 
-### Requirements
+## Fail-fast config validation
 
-- Docker Engine and the Docker Compose plugin (recommended), or Python 3.11 and PostgreSQL
-- Git
+Configuration is read from environment variables via `os.environ.get` / `python-decouple` and loaded from `.env` by `django-dotenv`.
 
-### Recommended: Docker Compose
+**Status: planned, not yet enforced.** Current settings do not fail fast on missing required config:
+- `SECRET_KEY` may be `None` (no startup assertion).
+- `DEBUG` defaults to `True`; `ALLOWED_HOSTS = ['*']` is unsafe for production.
 
-Use Docker Compose for local development. It provisions both the Django backend and PostgreSQL database, persists database data in a named volume, waits for PostgreSQL's health check before starting the backend, and monitors the backend through `/health/`.
+Planned: add an `apps.py` `ready()` / startup check that raises `ImproperlyConfigured` when `SECRET_KEY`, `DATABASE_URL`/`DB_*`, and payment/Cloudinary secrets are missing in non-debug mode, and require explicit `ALLOWED_HOSTS` in production.
+
+## Secrets handling (never hardcoded)
+
+- `.env` is gitignored; `.env-example` contains only placeholder values.
+- Secrets (`SECRET_KEY`, `DB_*`, `MPESA_*`, `CLOUDINARY_*`, `GEMINI_API_KEY`) are read from the environment at runtime.
+- CI consumes GitHub Actions repository secrets and injects them into the job environment — never written into workflow files or committed.
+
+Required GitHub Actions secrets (Settings → Secrets and variables → Actions):
+`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SECRET_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+
+## Containers and deployment
+
+**Local (recommended):** Docker Compose provisions the Django backend and PostgreSQL, persists data in a named volume, waits for PostgreSQL's health check before starting the backend, and monitors the backend through `/health/`.
 
 ```bash
 git clone https://github.com/muthomi101/MoJobs-backend.git
 cd MoJobs-backend
 cp .env-example .env
-```
-
-Set the required values in `.env`, particularly `DB_NAME`, `DB_USER`, and `DB_PASSWORD`, then start the services:
-
-```bash
+# set required values in .env
 docker compose up --build
 ```
 
-The API is available at `http://127.0.0.1:8000/`. The database data is retained in the Compose-managed `postgres_data` volume. The development Compose file bind-mounts the source tree into the backend container.
+The API is available at `http://127.0.0.1:8000/`. Create an admin with `docker compose exec backend python manage.py createsuperuser`.
 
-Create an administrator account from another terminal:
+**Dockerfile:** single-stage Python 3.11-slim image running Gunicorn on port 8000. It installs OS deps (`build-essential`, `libpq-dev`) and Python deps from `requirements.txt`, then copies the app.
 
-```bash
-docker compose exec backend python manage.py createsuperuser
-```
+**Status: planned** — multi-stage build, non-root user, and a `.dockerignore` are not yet in place (Python has no stripped binary equivalent).
 
-Stop the services with `Ctrl+C` or `docker compose down`. `docker compose down -v` also removes the persistent database volume and its data.
-
-### Run without Docker
-
-Create a virtual environment, install dependencies, and prepare configuration:
+**Production override:** `docker-compose.prod.yml` uses `.env.prod`, removes the dev source bind mount, and does not provision a database. Configure a production database separately, set `DEBUG=False`, restrict `ALLOWED_HOSTS`, use HTTPS, and keep credentials in the platform secret store.
 
 ```bash
-python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-cp .env-example .env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 ```
 
-Configure either a database URL (`USE_DB_URL=true` and `DATABASE_URL`) or individual PostgreSQL settings (`USE_DB_URL=false`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`). Set `SECRET_KEY` and the relevant integration values. M-Pesa uses `MPESA_*` settings and `CALLBACK_URL`; Cloudinary uses `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
+`render.yml` and `Procfile` are kept for alternative deployment setups.
 
-Run migrations and start Django:
+**Deployed at:** https://mojobs.vercel.app/ (build)
 
-```bash
-python manage.py migrate
-python manage.py runserver
-```
+## Graceful shutdown
+
+Django/Gunicorn handle `SIGTERM` by finishing in-flight requests before exiting. The health endpoint's bounded DB retries keep load-balancer probes from timing out during brief restarts. Documented shutdown hooking (e.g., `SIGTERM` → drain → exit) is planned but not yet implemented in code.
 
 ## Tests and quality checks
 
-Tests are included across the `accounts`, `ads`, `jobs`, `marketplace`, `mpesa`, and `payments` applications, as well as the project package. Run the full suite with:
+Tests are included across the `accounts`, `ads`, `jobs`, `marketplace`, `mpesa`, `payments`, and `ajirinow` applications. Run the full suite:
 
 ```bash
 python manage.py test --noinput
 ```
 
-Run the project and migration checks with:
+Run project and migration checks:
 
 ```bash
 python manage.py check
 python manage.py makemigrations --check --dry-run
 ```
 
+**TDD / coverage:** Tests exist and are run in CI, but test coverage is not currently measured (no coverage tool configured). Marked `[ ]` in the readiness checklist below.
+
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on pushes to `main` and `develop`, and on pull requests targeting `main`. It provisions PostgreSQL 16, installs the project dependencies, runs Django and migration checks, and selects tests for changed applications where possible. Project-wide changes trigger the full test suite.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests targeting `main`. It provisions PostgreSQL 16, installs dependencies, runs Django/migration checks, and runs targeted tests for changed applications (full suite on project-wide changes).
 
 **Configure the following GitHub Actions repository secrets before relying on the pipeline:**
+`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SECRET_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`
-- `SECRET_KEY`
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
+Add them under **Settings → Secrets and variables → Actions → Repository secrets**. Do not put secret values in workflow files or commit them to the repository.
 
-Add them under **Settings → Secrets and variables → Actions → Repository secrets**. The workflow consumes these values to configure its PostgreSQL-backed test environment and Django settings. Do not put secret values in workflow files or commit them to the repository.
+**Planned CI jobs not yet present:** lint (`black --check`), OpenAPI/docs-drift validation, Docker image build, Compose integration test, and Trivy advisory-mode security scan. These are listed `[ ]` below and will be added via Dependabot + workflow expansion.
 
 ## Payments and idempotency
 
-M-Pesa payment handling is designed to tolerate client retries and duplicate callback delivery:
+M-Pesa payment handling tolerates client retries and duplicate callback delivery:
 
-- STK Push accepts an `X-Idempotency-Key` header or `idempotency_key` request field; a deterministic fallback is generated if neither is supplied.
-- Repeated requests with the same idempotency key return the existing payment and checkout identifiers rather than creating another STK request.
+- STK Push accepts an `X-Idempotency-Key` header or `idempotency_key` field; a deterministic fallback is generated if neither is supplied.
+- Repeated requests with the same idempotency key return the existing payment/checkout identifiers rather than creating another STK request.
 - M-Pesa transaction identifiers have database uniqueness constraints.
-- Callback processing is transactional and records receipt numbers to recognize duplicate deliveries and avoid reapplying terminal payment results.
-- Successful payments activate the relevant job or advertisement and update applicable expiry dates.
+- Callback processing is transactional and records receipt numbers to recognize duplicate deliveries and avoid reapplying terminal results.
+- Successful payments activate the relevant job or advertisement and update expiry dates.
 
 Implementation playbooks are in `gemini/idempotency-mpesa.md` and `gemini/idempotency-payments.md`.
 
-## Containers and deployment
+## Production readiness checklist
 
-The `Dockerfile` builds the Python 3.11 application image and starts Gunicorn on port `8000`. For local work, prefer the Compose workflow above over running the image by itself: Compose also supplies PostgreSQL and coordinates service health.
+| # | Item | Status |
+|---|---|---|
+| 1 | Accurate tech-stack badges (language, framework, DB, CI, license) | [ ] (no LICENSE file yet) |
+| 2 | Origin story / real-world problem documented | [x] |
+| 3 | Senior engineering decisions with rationale | [x] |
+| 4 | Fail-fast config validation documented | [ ] (planned) |
+| 5 | CORS deny-by-default documented | [x] |
+| 6 | Secrets never hardcoded; CI writes `.env` from secrets at runtime | [x] |
+| 7 | Multi-stage Dockerfile, non-root user | [ ] (planned) |
+| 8 | Stripped binary | [ ] (N/A — Python) |
+| 9 | Graceful shutdown | [ ] (planned) |
+| 10 | Health endpoint with DB ping | [x] |
+| 11 | OpenAPI/docs drift protection in CI | [ ] (planned) |
+| 12 | Trivy advisory-mode scanning | [ ] (planned) |
+| 13 | Dependabot / automated dependency updates | [ ] (planned) |
+| 14 | Tests exist and run in CI | [x] |
+| 15 | Test coverage measured | [ ] (planned) |
+| 16 | Live deployed URL | [x] https://mojobs.vercel.app/ |
 
-The production override uses `.env.prod` and removes the development source bind mount and base service dependencies. It **does not provision a database**; configure a production database separately and provide the required environment variables before deployment. Start with both Compose files when using the override:
+## Trade-offs & known limitations
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
-```
-
-Review deployment-specific settings before exposing the service. In particular, set `DEBUG=False`, restrict `ALLOWED_HOSTS`, use HTTPS, use a managed or otherwise durable production database, and keep production credentials in the deployment platform's secret store. The repository also includes `render.yml` and a `Procfile` for alternative deployment setups.
+| Area | Honest assessment |
+|---|---|
+| **License** | No `LICENSE` file present; no license badge can be claimed. Add one if the project is to be shared publicly. |
+| **Dockerfile hardening** | Single-stage build, runs as root, empty `.dockerignore`. Multi-stage + non-root user are planned. |
+| **Config validation** | `SECRET_KEY` can be `None`; `DEBUG` defaults `True`; `ALLOWED_HOSTS = ['*']`. Fail-fast startup validation is planned. |
+| **Graceful shutdown** | Not yet implemented in code (Gunicorn default `SIGTERM` behavior only). |
+| **Test coverage** | Tests exist but coverage is not measured; no coverage tool configured. |
+| **OpenAPI drift** | drf-yasg generates Swagger/ReDoc live; no CI job diffs the schema against a committed spec. |
+| **Security scanning** | No Trivy/dependency vulnerability scanning in CI yet. |
+| **Dependabot** | Not yet configured; dependency updates are manual. |
+| **Observability** | No structured logging, metrics, or tracing integration documented. |
+| **Live URL** | Deployed at https://mojobs.vercel.app/ (build); production DB/credentials should be verified against the deployment platform's secret store. |
 
 ## Engineering playbooks
 
