@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 import dj_database_url
 
@@ -28,11 +29,23 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured("SECRET_KEY is required and must not be empty.")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", "True") == "True"
+DEBUG = os.environ.get("DEBUG", "False") == "True"
 
-ALLOWED_HOSTS = ["*"]
+# Require explicit allowed hosts in production; never accept ["*"] there.
+_raw_allowed_hosts = os.environ.get("ALLOWED_HOSTS", "")
+ALLOWED_HOSTS = [h.strip() for h in _raw_allowed_hosts.split(",") if h.strip()]
+if not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        "ALLOWED_HOSTS is required in production (DEBUG=False) and must not be empty."
+    )
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        "ALLOWED_HOSTS must not contain '*' in production (DEBUG=False)."
+    )
 
 
 # Application definition
@@ -95,13 +108,22 @@ WSGI_APPLICATION = "ajirinow.wsgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 if os.getenv("USE_DB_URL") == "true":
     DATABASES = {"default": dj_database_url.config(conn_max_age=600, ssl_require=True)}
+    if not DATABASES["default"]:
+        raise ImproperlyConfigured("DATABASE_URL is required when USE_DB_URL=true.")
 else:
+    _db_name = os.environ.get("DB_NAME")
+    _db_user = os.environ.get("DB_USER")
+    _db_password = os.environ.get("DB_PASSWORD")
+    if not (_db_name and _db_user and _db_password is not None):
+        raise ImproperlyConfigured(
+            "DB_NAME, DB_USER, and DB_PASSWORD are required when USE_DB_URL is not true."
+        )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("DB_NAME", "your_local_db_name"),
-            "USER": os.environ.get("DB_USER", "your_local_user"),
-            "PASSWORD": os.environ.get("DB_PASSWORD", "your_local_password"),
+            "NAME": _db_name,
+            "USER": _db_user,
+            "PASSWORD": _db_password,
             "HOST": os.environ.get("DB_HOST", "localhost"),
             "PORT": os.environ.get("DB_PORT", "5432"),
         }
