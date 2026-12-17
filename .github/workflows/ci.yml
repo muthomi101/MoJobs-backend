@@ -256,6 +256,7 @@ jobs:
           echo "DB_NAME=${DB_NAME}" >> .env
           echo "DB_USER=${DB_USER}" >> .env
           echo "DB_PASSWORD=${DB_PASSWORD}" >> .env
+          echo "DB_HOST=db" >> .env
           docker compose up -d --build
 
       - name: Wait for backend health endpoint
