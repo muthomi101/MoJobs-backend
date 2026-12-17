@@ -269,3 +269,11 @@ jobs:
       - name: Tear down services
         if: always()
         run: docker compose down -v
+
+      - name: "Debug: show backend container logs on failure"
+        if: failure()
+        run: |
+          echo "===== BACKEND CONTAINER LOGS ====="
+          docker compose logs backend --no-color 2>&1 | tail -100 || true
+          echo "===== DB CONTAINER LOGS ====="
+          docker compose logs db --no-color 2>&1 | tail -50 || true
