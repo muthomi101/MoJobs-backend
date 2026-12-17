@@ -246,8 +246,16 @@ jobs:
           DB_NAME: ${{ secrets.DB_NAME }}
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
+          # .env-example has USE_DB_URL=true with a placeholder DATABASE_URL
+          # and commented-out DB_* values, which breaks the container.
+          # Write a proper .env for CI using individual DB connection vars.
           cp .env-example .env
+          sed -i 's/^USE_DB_URL=true/USE_DB_URL=false/' .env
+          echo "DB_NAME=${DB_NAME}" >> .env
+          echo "DB_USER=${DB_USER}" >> .env
+          echo "DB_PASSWORD=${DB_PASSWORD}" >> .env
           docker compose up -d --build
 
       - name: Wait for backend health endpoint
