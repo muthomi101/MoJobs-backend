@@ -12,10 +12,9 @@ def get_access_token():
         response = requests.get(
             url,
             auth=HTTPBasicAuth(
-                settings.MPESA_CONSUMER_KEY,
-                settings.MPESA_CONSUMER_SECRET
+                settings.MPESA_CONSUMER_KEY, settings.MPESA_CONSUMER_SECRET
             ),
-            timeout=10
+            timeout=10,
         )
     except Timeout as e:
         raise Exception(f"M-Pesa access token request timed out: {str(e)}")
@@ -30,7 +29,9 @@ def get_access_token():
     try:
         data = response.json()
     except ValueError as e:
-        raise Exception(f"Invalid JSON response from M-Pesa access token endpoint: {str(e)}")
+        raise Exception(
+            f"Invalid JSON response from M-Pesa access token endpoint: {str(e)}"
+        )
 
     token = data.get("access_token")
     if not token:
@@ -40,7 +41,7 @@ def get_access_token():
 
 def lipa_na_mpesa_online(phone_number, amount):
     access_token = get_access_token()
-    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
 
     password_str = f"{settings.MPESA_SHORTCODE}{settings.MPESA_PASSKEY}{timestamp}"
     password = base64.b64encode(password_str.encode()).decode()
@@ -61,7 +62,7 @@ def lipa_na_mpesa_online(phone_number, amount):
         "PhoneNumber": phone_number,
         "CallBackURL": settings.CALLBACK_URL,
         "AccountReference": "AjiriNow",
-        "TransactionDesc": "Subscription"
+        "TransactionDesc": "Subscription",
     }
 
     try:
@@ -69,7 +70,7 @@ def lipa_na_mpesa_online(phone_number, amount):
             f"{settings.MPESA_BASE_URL}/mpesa/stkpush/v1/processrequest",
             headers=headers,
             json=payload,
-            timeout=15
+            timeout=15,
         )
     except Timeout as e:
         raise Exception(f"M-Pesa STK push request timed out: {str(e)}")
@@ -84,4 +85,6 @@ def lipa_na_mpesa_online(phone_number, amount):
     try:
         return response.json()
     except ValueError as e:
-        raise Exception(f"Invalid JSON response from M-Pesa STK push endpoint: {str(e)}")
+        raise Exception(
+            f"Invalid JSON response from M-Pesa STK push endpoint: {str(e)}"
+        )

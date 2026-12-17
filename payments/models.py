@@ -3,17 +3,18 @@ from accounts.models import User
 from django.utils import timezone
 from datetime import timedelta
 
+
 class Payment(models.Model):
     PURPOSE_CHOICES = [
-        ('subscription', 'Subscription'),
-        ('post_job', 'Post Job'),
-        ('post_ad', 'Post Ad'),
+        ("subscription", "Subscription"),
+        ("post_job", "Post Job"),
+        ("post_ad", "Post Ad"),
     ]
     # Canonical statuses written by the M-Pesa callback (mpesa/views.py).
     STATUS_CHOICES = [
-        ('Pending', 'Pending'),
-        ('Completed', 'Completed'),
-        ('Failed', 'Failed'),
+        ("Pending", "Pending"),
+        ("Completed", "Completed"),
+        ("Failed", "Failed"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -90,11 +91,14 @@ class Payment(models.Model):
             elif self.purpose == "post_job":
                 self.post_expiry_date = timezone.now().date() + timedelta(weeks=12)
                 if update_fields is not None:
-                    kwargs["update_fields"] = frozenset(update_fields) | {"post_expiry_date"}
+                    kwargs["update_fields"] = frozenset(update_fields) | {
+                        "post_expiry_date"
+                    }
             elif self.purpose == "post_ad":
                 self.post_expiry_date = timezone.now().date() + timedelta(weeks=1)
                 if update_fields is not None:
-                    kwargs["update_fields"] = frozenset(update_fields) | {"post_expiry_date"}
+                    kwargs["update_fields"] = frozenset(update_fields) | {
+                        "post_expiry_date"
+                    }
 
         super().save(*args, **kwargs)
-

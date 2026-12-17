@@ -16,6 +16,7 @@ class JobListCreateView(generics.ListCreateAPIView):
     POST:
     - Clients/Advertisers: Create a job. Job will be inactive until payment is made.
     """
+
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -23,17 +24,17 @@ class JobListCreateView(generics.ListCreateAPIView):
         # drf-yasg calls get_queryset() on a fake view during schema generation
         # (no real user); skip DB/auth access then. Same guard in the other
         # get_queryset() overrides in this file.
-        if getattr(self, 'swagger_fake_view', False):
+        if getattr(self, "swagger_fake_view", False):
             return Job.objects.none()
         user = self.request.user
 
-        if user.role in ['client', 'advertiser']:
-            return Job.objects.filter(is_active=True).order_by('-created_at')
+        if user.role in ["client", "advertiser"]:
+            return Job.objects.filter(is_active=True).order_by("-created_at")
 
-        if user.role == 'fundi':
+        if user.role == "fundi":
             if not user.is_on_trial and not user.is_subscribed:
                 raise PermissionDenied("Subscription required to view jobs.")
-            return Job.objects.filter(is_active=True).order_by('-created_at')
+            return Job.objects.filter(is_active=True).order_by("-created_at")
 
         return Job.objects.none()
 
@@ -46,13 +47,14 @@ class MyJobListView(generics.ListAPIView):
     GET:
     - List jobs posted by the logged-in user (client or advertiser).
     """
+
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        if getattr(self, 'swagger_fake_view', False):
+        if getattr(self, "swagger_fake_view", False):
             return Job.objects.none()
-        return Job.objects.filter(client=self.request.user).order_by('-created_at')
+        return Job.objects.filter(client=self.request.user).order_by("-created_at")
 
 
 class JobRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
@@ -63,17 +65,18 @@ class JobRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     PUT/PATCH/DELETE:
     - Modify or delete a job (only if authenticated user is the owner).
     """
+
     serializer_class = JobSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        if getattr(self, 'swagger_fake_view', False):
+        if getattr(self, "swagger_fake_view", False):
             return Job.objects.none()
         user = self.request.user
         if self.request.method in permissions.SAFE_METHODS:
-            if user.role in ['client', 'advertiser']:
+            if user.role in ["client", "advertiser"]:
                 return Job.objects.all()
-            if user.role == 'fundi':
+            if user.role == "fundi":
                 if not user.is_on_trial and not user.is_subscribed:
                     raise PermissionDenied("Subscription required to view jobs.")
                 return Job.objects.filter(is_active=True)
@@ -82,4 +85,3 @@ class JobRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         serializer.save(client=self.request.user)
-

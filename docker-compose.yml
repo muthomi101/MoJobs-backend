@@ -22,6 +22,10 @@ services:
       - .:/app
     env_file:
       - .env
+    environment:
+      # On Compose's network, Postgres is reachable at the 'db' service name,
+      # not 'localhost' (which would point at this container itself).
+      - DB_HOST=db
     depends_on:
       db:
         condition: service_healthy

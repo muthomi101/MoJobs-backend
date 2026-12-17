@@ -2,6 +2,7 @@ from rest_framework import generics, permissions, serializers
 from .models import SellerProfile, Item
 from .serializers import SellerProfileSerializer, ItemSerializer
 
+
 # --------------------------
 # Seller Profile
 # --------------------------
@@ -38,7 +39,7 @@ class ItemCreateView(generics.CreateAPIView):
         item.save()
 
         # Check if Mpesa reference is provided (optional)
-        mpesa_ref = self.request.data.get('mpesa_ref')
+        mpesa_ref = self.request.data.get("mpesa_ref")
         if mpesa_ref:
             # Automatically mark as paid and active
             item.mark_as_paid()
@@ -81,12 +82,12 @@ class ItemDetailView(generics.RetrieveUpdateDestroyAPIView):
         instance = serializer.save()
 
         # Recalculate fee if price is updated
-        if 'price' in self.request.data:
+        if "price" in self.request.data:
             instance.fee_paid = instance.calculate_fee()
             instance.save()
 
         # Automatically mark as paid if Mpesa reference is provided
-        mpesa_ref = self.request.data.get('mpesa_ref')
+        mpesa_ref = self.request.data.get("mpesa_ref")
         if mpesa_ref:
             instance.mark_as_paid()
 
@@ -99,10 +100,9 @@ class MyItemsListView(generics.ListAPIView):
     def get_queryset(self):
         # drf-yasg calls get_queryset() on a fake view during schema generation
         # (no real user/seller_profile); skip DB access then.
-        if getattr(self, 'swagger_fake_view', False):
+        if getattr(self, "swagger_fake_view", False):
             return Item.objects.none()
         try:
             return Item.objects.filter(seller=self.request.user.seller_profile)
         except SellerProfile.DoesNotExist:
             return Item.objects.none()  # user is not a seller
-

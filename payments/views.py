@@ -7,13 +7,42 @@ from ads.models import Ad
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 
-_ERROR_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'error': openapi.Schema(type=openapi.TYPE_STRING)})
+_ERROR_SCHEMA = openapi.Schema(
+    type=openapi.TYPE_OBJECT,
+    properties={"error": openapi.Schema(type=openapi.TYPE_STRING)},
+)
 # "Pending" (no payment row yet) returns only {"status": ...}, hence only status is required.
-_JOB_STATUS_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, required=['status'], properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'purpose': openapi.Schema(type=openapi.TYPE_STRING), 'post_expiry_date': openapi.Schema(type=openapi.TYPE_STRING, format='date', **{'x-nullable': True})})
-_STATUS_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING)})
+_JOB_STATUS_SCHEMA = openapi.Schema(
+    type=openapi.TYPE_OBJECT,
+    required=["status"],
+    properties={
+        "status": openapi.Schema(type=openapi.TYPE_STRING),
+        "purpose": openapi.Schema(type=openapi.TYPE_STRING),
+        "post_expiry_date": openapi.Schema(
+            type=openapi.TYPE_STRING, format="date", **{"x-nullable": True}
+        ),
+    },
+)
+_STATUS_SCHEMA = openapi.Schema(
+    type=openapi.TYPE_OBJECT,
+    properties={"status": openapi.Schema(type=openapi.TYPE_STRING)},
+)
 
 
-@swagger_auto_schema(method='get', tags=['Payments'], manual_parameters=[openapi.Parameter('job_id', openapi.IN_QUERY, type=openapi.TYPE_INTEGER, required=True, description='ID of the job owned by the authenticated user')], responses={200: _JOB_STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _STATUS_SCHEMA})
+@swagger_auto_schema(
+    method="get",
+    tags=["Payments"],
+    manual_parameters=[
+        openapi.Parameter(
+            "job_id",
+            openapi.IN_QUERY,
+            type=openapi.TYPE_INTEGER,
+            required=True,
+            description="ID of the job owned by the authenticated user",
+        )
+    ],
+    responses={200: _JOB_STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _STATUS_SCHEMA},
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def job_payment_status(request):
@@ -29,11 +58,13 @@ def job_payment_status(request):
         job = Job.objects.get(id=job_id, client=request.user)
 
         if job.payment:
-            return Response({
-                "status": job.payment.status,
-                "purpose": job.payment.purpose,
-                "post_expiry_date": job.payment.post_expiry_date,
-            })
+            return Response(
+                {
+                    "status": job.payment.status,
+                    "purpose": job.payment.purpose,
+                    "post_expiry_date": job.payment.post_expiry_date,
+                }
+            )
         else:
             return Response({"status": "Pending"})
 
@@ -41,11 +72,24 @@ def job_payment_status(request):
         return Response({"status": "NotFound"}, status=404)
 
 
-@swagger_auto_schema(method='get', tags=['Payments'], manual_parameters=[openapi.Parameter('ad_id', openapi.IN_QUERY, type=openapi.TYPE_INTEGER, required=True, description='ID of the ad owned by the authenticated user')], responses={200: _STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _STATUS_SCHEMA})
-@api_view(['GET'])
+@swagger_auto_schema(
+    method="get",
+    tags=["Payments"],
+    manual_parameters=[
+        openapi.Parameter(
+            "ad_id",
+            openapi.IN_QUERY,
+            type=openapi.TYPE_INTEGER,
+            required=True,
+            description="ID of the ad owned by the authenticated user",
+        )
+    ],
+    responses={200: _STATUS_SCHEMA, 400: _ERROR_SCHEMA, 404: _STATUS_SCHEMA},
+)
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def ad_payment_status(request):
-    ad_id = request.GET.get('ad_id')
+    ad_id = request.GET.get("ad_id")
     if not ad_id:
         return Response({"error": "ad_id is required"}, status=400)
     try:
@@ -55,7 +99,11 @@ def ad_payment_status(request):
 
     try:
         ad = Ad.objects.get(id=ad_id, client=request.user)
-        status = 'completed' if ad.payment and ad.payment.status == 'Completed' else 'pending'
-        return Response({'status': status})
+        status = (
+            "completed"
+            if ad.payment and ad.payment.status == "Completed"
+            else "pending"
+        )
+        return Response({"status": status})
     except Ad.DoesNotExist:
-        return Response({'status': 'not_found'}, status=404)
+        return Response({"status": "not_found"}, status=404)

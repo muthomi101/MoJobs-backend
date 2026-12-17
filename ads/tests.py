@@ -19,23 +19,23 @@ class AdsTestCase(TestCase):
             name="Ad Poster",
             id_number="11112222",
             password="adpass123",
-            role="advertiser"
+            role="advertiser",
         )
-        token = self.client.post("/api/accounts/login/", {
-            "phone_number": "0700111222",
-            "password": "adpass123"
-        }).data["token"]
+        token = self.client.post(
+            "/api/accounts/login/",
+            {"phone_number": "0700111222", "password": "adpass123"},
+        ).data["token"]
 
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
 
     @patch("cloudinary.uploader.upload_resource", return_value="test_public_id")
     def test_post_ad_success(self, mock_upload):
         image = SimpleUploadedFile("ad.jpg", b"file_content", content_type="image/jpeg")
-        response = self.client.post("/api/ads/", {
-            "title": "Test Ad",
-            "description": "Test description",
-            "image": image
-        }, format="multipart")
+        response = self.client.post(
+            "/api/ads/",
+            {"title": "Test Ad", "description": "Test description", "image": image},
+            format="multipart",
+        )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         ad = Ad.objects.last()
         self.assertEqual(ad.title, "Test Ad")
@@ -47,14 +47,11 @@ class AdsTestCase(TestCase):
             title="Pending Ad",
             description="Awaiting payment",
             image="ads/test.jpg",
-            is_active=False
+            is_active=False,
         )
 
         payment = Payment.objects.create(
-            user=self.user,
-            amount=500,
-            purpose="post_ad",
-            status="Completed"
+            user=self.user, amount=500, purpose="post_ad", status="Completed"
         )
 
         ad.payment = payment
@@ -71,7 +68,7 @@ class AdsTestCase(TestCase):
             description="Should expire",
             image="ads/test.jpg",
             is_active=True,
-            expires_at=timezone.now() - timedelta(days=1)
+            expires_at=timezone.now() - timedelta(days=1),
         )
         ad.refresh_from_db()
         self.assertFalse(ad.is_active)
@@ -82,7 +79,7 @@ class AdsTestCase(TestCase):
             title="My Ad",
             description="User ad",
             image="ads/test.jpg",
-            is_active=True
+            is_active=True,
         )
         response = self.client.get("/api/ads/mine/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)

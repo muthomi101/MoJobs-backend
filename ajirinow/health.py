@@ -10,7 +10,20 @@ from rest_framework.response import Response
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 
-_HEALTH_SCHEMA = openapi.Schema(type=openapi.TYPE_OBJECT, properties={'status': openapi.Schema(type=openapi.TYPE_STRING), 'env': openapi.Schema(type=openapi.TYPE_STRING), 'server': openapi.Schema(type=openapi.TYPE_STRING), 'db': openapi.Schema(type=openapi.TYPE_STRING), 'db_attempts': openapi.Schema(type=openapi.TYPE_INTEGER), 'db_error': openapi.Schema(type=openapi.TYPE_STRING, description='Database exception class name only (never the message); present only outside production when the database is unavailable')})
+_HEALTH_SCHEMA = openapi.Schema(
+    type=openapi.TYPE_OBJECT,
+    properties={
+        "status": openapi.Schema(type=openapi.TYPE_STRING),
+        "env": openapi.Schema(type=openapi.TYPE_STRING),
+        "server": openapi.Schema(type=openapi.TYPE_STRING),
+        "db": openapi.Schema(type=openapi.TYPE_STRING),
+        "db_attempts": openapi.Schema(type=openapi.TYPE_INTEGER),
+        "db_error": openapi.Schema(
+            type=openapi.TYPE_STRING,
+            description="Database exception class name only (never the message); present only outside production when the database is unavailable",
+        ),
+    },
+)
 
 
 def _get_runtime_env() -> str:
@@ -24,7 +37,11 @@ def _get_runtime_env() -> str:
 
     explicit_env = os.getenv("ENVIRONMENT") or os.getenv("DJANGO_ENV")
     if explicit_env:
-        return "prod" if explicit_env.strip().lower() in ("prod", "production") else "local"
+        return (
+            "prod"
+            if explicit_env.strip().lower() in ("prod", "production")
+            else "local"
+        )
 
     if use_db_url or not getattr(settings, "DEBUG", True):
         return "prod"
@@ -59,7 +76,9 @@ def _check_database_with_retries(
     return False, max_attempts, last_error
 
 
-@swagger_auto_schema(method='get', tags=['Health'], responses={200: _HEALTH_SCHEMA, 503: _HEALTH_SCHEMA})
+@swagger_auto_schema(
+    method="get", tags=["Health"], responses={200: _HEALTH_SCHEMA, 503: _HEALTH_SCHEMA}
+)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_check(request):
