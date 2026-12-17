@@ -8,6 +8,7 @@ from payments.models import Payment
 from datetime import timedelta
 from django.utils import timezone
 
+
 class JobsTestCase(TestCase):
     def setUp(self):
         self.api_client = APIClient()
@@ -16,21 +17,21 @@ class JobsTestCase(TestCase):
             name="Client",
             id_number="12345678",
             password="testpass123",
-            role="client"
+            role="client",
         )
         self.other_client = User.objects.create_user(
             phone_number="0723456789",
             name="Other Client",
             id_number="87654321",
             password="testpass123",
-            role="client"
+            role="client",
         )
         self.fundi_no_sub = User.objects.create_user(
             phone_number="0734567890",
             name="Fundi Unsub",
             id_number="11223344",
             password="testpass123",
-            role="fundi"
+            role="fundi",
         )
         self.fundi_no_sub.subscription_end = None
         self.fundi_no_sub.trial_ends = timezone.now() - timedelta(days=1)
@@ -41,7 +42,7 @@ class JobsTestCase(TestCase):
             id_number="44332211",
             password="testpass123",
             role="fundi",
-            subscription_end=timezone.now() + timedelta(days=30)
+            subscription_end=timezone.now() + timedelta(days=30),
         )
 
     def test_post_job_without_payment(self):
@@ -49,7 +50,7 @@ class JobsTestCase(TestCase):
         job_data = {
             "title": "Test Job",
             "description": "Test description",
-            "location": "Nairobi"
+            "location": "Nairobi",
         }
         response = self.api_client.post("/api/jobs/", job_data)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -62,14 +63,11 @@ class JobsTestCase(TestCase):
             title="Test Job",
             description="Some work",
             location="Nairobi",
-            is_active=False
+            is_active=False,
         )
 
         payment = Payment.objects.create(
-            user=self.client_user,
-            amount=100,
-            purpose="post_job",
-            status="Completed"
+            user=self.client_user, amount=100, purpose="post_job", status="Completed"
         )
 
         job.payment = payment
@@ -86,7 +84,7 @@ class JobsTestCase(TestCase):
             title="Another Job",
             description="Fix something",
             location="Mombasa",
-            is_active=True
+            is_active=True,
         )
 
         response = self.api_client.get("/api/jobs/")
@@ -105,7 +103,7 @@ class JobsTestCase(TestCase):
             title="Active Job",
             description="Active description",
             location="Nairobi",
-            is_active=True
+            is_active=True,
         )
         self.api_client.force_authenticate(user=self.fundi_sub)
         response = self.api_client.get("/api/jobs/")
@@ -119,14 +117,14 @@ class JobsTestCase(TestCase):
             title="My Job",
             description="Mine",
             location="Nairobi",
-            is_active=False
+            is_active=False,
         )
         Job.objects.create(
             client=self.other_client,
             title="Other Job",
             description="Theirs",
             location="Mombasa",
-            is_active=False
+            is_active=False,
         )
 
         response = self.api_client.get("/api/jobs/mine/")
@@ -140,17 +138,21 @@ class JobsTestCase(TestCase):
             title="Original Job",
             description="Desc",
             location="Nairobi",
-            is_active=False
+            is_active=False,
         )
 
         # Other client tries to update
         self.api_client.force_authenticate(user=self.other_client)
-        response = self.api_client.patch(f"/api/jobs/{job.id}/", {"title": "Hacked Title"})
+        response = self.api_client.patch(
+            f"/api/jobs/{job.id}/", {"title": "Hacked Title"}
+        )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         # Owner tries to update
         self.api_client.force_authenticate(user=self.client_user)
-        response = self.api_client.patch(f"/api/jobs/{job.id}/", {"title": "Updated Title"})
+        response = self.api_client.patch(
+            f"/api/jobs/{job.id}/", {"title": "Updated Title"}
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         job.refresh_from_db()
         self.assertEqual(job.title, "Updated Title")

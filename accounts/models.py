@@ -1,7 +1,12 @@
 from datetime import timedelta
 from django.db import models
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
 from django.utils import timezone
+
 
 class UserManager(BaseUserManager):
     def create_user(self, phone_number, password=None, **extra_fields):
@@ -17,12 +22,13 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", True)
         return self.create_user(phone_number, password, **extra_fields)
 
+
 class User(AbstractBaseUser, PermissionsMixin):
     ROLE_CHOICES = [
-        ('fundi', 'Fundi'),
-        ('client', 'Client'),
-        ('advertiser', 'Advertiser'),
-        ('seller', 'Seller'),
+        ("fundi", "Fundi"),
+        ("client", "Client"),
+        ("advertiser", "Advertiser"),
+        ("seller", "Seller"),
     ]
 
     phone_number = models.CharField(max_length=20, unique=True)
@@ -39,8 +45,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     trial_ends = models.DateTimeField(null=True, blank=True)
     subscription_end = models.DateTimeField(null=True, blank=True)
 
-    USERNAME_FIELD = 'phone_number'
-    REQUIRED_FIELDS = ['name', 'role']
+    USERNAME_FIELD = "phone_number"
+    REQUIRED_FIELDS = ["name", "role"]
 
     objects = UserManager()
 
@@ -55,8 +61,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def is_subscribed(self):
         return self.subscription_end and timezone.now() <= self.subscription_end
 
+
 class FundiProfile(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='fundi_profile')
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="fundi_profile"
+    )
     skills = models.TextField()
     location = models.CharField(max_length=100)
     is_available = models.BooleanField(default=True)
@@ -66,25 +75,31 @@ class FundiProfile(models.Model):
     def __str__(self):
         return f"Fundi Profile: {self.user.name}"
 
+
 class ClientProfile(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='client_profile')
-    role_note = models.CharField(max_length=100, blank=True, help_text="e.g. Contractor, Business Owner")
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="client_profile"
+    )
+    role_note = models.CharField(
+        max_length=100, blank=True, help_text="e.g. Contractor, Business Owner"
+    )
 
     def __str__(self):
         return f"Client Profile: {self.user.name}"
+
 
 # Signal to create profile and setup trial
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
     if created:
-        if instance.role == 'fundi':
+        if instance.role == "fundi":
             FundiProfile.objects.create(user=instance)
             instance.trial_started = timezone.now()
             instance.trial_ends = instance.trial_started + timedelta(days=7)
             instance.save()
-        elif instance.role == 'client':
+        elif instance.role == "client":
             ClientProfile.objects.create(user=instance)
-

@@ -7,6 +7,7 @@ from payments.models import Payment
 from datetime import timedelta
 from django.utils import timezone
 
+
 class AccountsTestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -15,27 +16,32 @@ class AccountsTestCase(TestCase):
             "name": "Fundi User",
             "id_number": "12345678",
             "password": "testpass123",
-            "role": "fundi"
+            "role": "fundi",
         }
         self.client_data = {
             "phone_number": "0700000001",
             "name": "Client User",
             "id_number": "87654321",
             "password": "testpass123",
-            "role": "client"
+            "role": "client",
         }
 
     def test_register_fundi(self):
-        response = self.client.post("/api/accounts/register/", self.fundi_data, format="json")
+        response = self.client.post(
+            "/api/accounts/register/", self.fundi_data, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(User.objects.count(), 1)
 
     def test_login_fundi(self):
         self.client.post("/api/accounts/register/", self.fundi_data, format="json")
-        response = self.client.post("/api/accounts/login/", {
-            "phone_number": self.fundi_data["phone_number"],
-            "password": self.fundi_data["password"]
-        })
+        response = self.client.post(
+            "/api/accounts/login/",
+            {
+                "phone_number": self.fundi_data["phone_number"],
+                "password": self.fundi_data["password"],
+            },
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("token", response.data)
 
@@ -70,5 +76,3 @@ class AccountsTestCase(TestCase):
 
         response = self.client.get("/api/accounts/fundis/")
         self.assertEqual(len(response.data), 0)
-
-    

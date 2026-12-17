@@ -47,7 +47,9 @@ def _clean(value: Optional[str]) -> str:
     return (value or "").strip()
 
 
-def _find_existing_payment(*, user, idempotency_key, merchant_request_id, checkout_request_id):
+def _find_existing_payment(
+    *, user, idempotency_key, merchant_request_id, checkout_request_id
+):
     """Return the payment matching any supplied idempotency key/reference.
 
     Must be called inside ``transaction.atomic()`` (uses ``select_for_update``).
@@ -201,12 +203,8 @@ def call_payment_provider(
     try:
         return func(*args, **kwargs)
     except (TimeoutError, RequestsTimeout) as exc:
-        logger.warning(
-            "Payment provider call timed out (%s)", type(exc).__name__
-        )
+        logger.warning("Payment provider call timed out (%s)", type(exc).__name__)
         raise PaymentProviderTimeout("payment provider timed out") from exc
     except (RequestException, RequestsConnectionError, ConnectionError, OSError) as exc:
-        logger.warning(
-            "Payment provider call failed (%s)", type(exc).__name__
-        )
+        logger.warning("Payment provider call failed (%s)", type(exc).__name__)
         raise PaymentProviderError("payment provider call failed") from exc

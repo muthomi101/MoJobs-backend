@@ -14,6 +14,7 @@ from requests.exceptions import Timeout as RequestsTimeout
 
 from payments import services
 
+
 class PaymentTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -22,7 +23,7 @@ class PaymentTests(TestCase):
             name="Test User",
             id_number="12345678",
             password="password",
-            role="client"
+            role="client",
         )
         self.client.force_authenticate(user=self.user)
 
@@ -35,7 +36,7 @@ class PaymentTests(TestCase):
             checkout_request_id="mock-checkout-id",
             status="Pending",
             purpose="post_job",
-            description="Awaiting payment"
+            description="Awaiting payment",
         )
         self.assertEqual(Payment.objects.count(), 1)
         self.assertEqual(payment.status, "Pending")
@@ -48,7 +49,7 @@ class PaymentTests(TestCase):
             merchant_request_id="mock-merchant-id",
             checkout_request_id="mock-checkout-id",
             status="Pending",
-            purpose="post_job"
+            purpose="post_job",
         )
         payment.status = "Completed"
         payment.save()
@@ -59,7 +60,7 @@ class PaymentTests(TestCase):
             client=self.user,
             title="Test Job",
             description="Test job desc",
-            is_active=False
+            is_active=False,
         )
 
         payment = Payment.objects.create(
@@ -69,7 +70,7 @@ class PaymentTests(TestCase):
             merchant_request_id="mock-merchant-id",
             checkout_request_id="mock-checkout-id",
             status="Completed",
-            purpose="post_job"
+            purpose="post_job",
         )
 
         job.payment = payment
@@ -84,7 +85,7 @@ class PaymentTests(TestCase):
             client=self.user,
             title="Test Job Status",
             description="Desc",
-            is_active=False
+            is_active=False,
         )
         response = self.client.get(f"/api/payments/job-status/?job_id={job.id}")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -92,10 +93,7 @@ class PaymentTests(TestCase):
 
     def test_ad_payment_status_endpoint(self):
         ad = Ad.objects.create(
-            client=self.user,
-            title="Test Ad",
-            description="Ad desc",
-            is_active=False
+            client=self.user, title="Test Ad", description="Ad desc", is_active=False
         )
         response = self.client.get(f"/api/payments/ad-status/?ad_id={ad.id}")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -152,7 +150,9 @@ class PaymentIdempotencyTests(TestCase):
 
     def test_idempotency_key_is_scoped_per_user(self):
         payment, _ = self._create(user=self.user, idempotency_key="shared-key")
-        other, other_created = self._create(user=self.fundi, idempotency_key="shared-key")
+        other, other_created = self._create(
+            user=self.fundi, idempotency_key="shared-key"
+        )
 
         self.assertTrue(other_created)
         self.assertNotEqual(other.pk, payment.pk)
@@ -194,7 +194,9 @@ class PaymentIdempotencyTests(TestCase):
         )
 
     def test_repeated_completion_does_not_recredit_subscription(self):
-        payment, _ = self._create(user=self.fundi, purpose="subscription", idempotency_key="sub-key")
+        payment, _ = self._create(
+            user=self.fundi, purpose="subscription", idempotency_key="sub-key"
+        )
 
         services.complete_payment(payment)
         # subscription_end is a DateTimeField: use an aware datetime so the

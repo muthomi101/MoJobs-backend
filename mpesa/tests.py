@@ -8,6 +8,7 @@ from django.utils import timezone
 from unittest.mock import patch
 from requests.exceptions import Timeout
 
+
 class MpesaTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -16,7 +17,7 @@ class MpesaTests(TestCase):
             name="Test Fundi",
             id_number="11111111",
             password="testpass123",
-            role="fundi"
+            role="fundi",
         )
         login_res = self.client.post(
             "/api/accounts/login/",
@@ -32,13 +33,14 @@ class MpesaTests(TestCase):
             "MerchantRequestID": "mocked_id",
             "CheckoutRequestID": "mocked_checkout",
             "ResponseCode": "0",
-            "CustomerMessage": "STK push initiated"
+            "CustomerMessage": "STK push initiated",
         }
 
-        response = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "subscription",
-            "phone": "0711111111"
-        }, format="json")
+        response = self.client.post(
+            "/api/mpesa/stkpush/",
+            {"purpose": "subscription", "phone": "0711111111"},
+            format="json",
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("checkout_id", response.data)
@@ -51,26 +53,34 @@ class MpesaTests(TestCase):
             "MerchantRequestID": "mocked_id_retry",
             "CheckoutRequestID": "mocked_checkout_retry",
             "ResponseCode": "0",
-            "CustomerMessage": "STK push initiated"
+            "CustomerMessage": "STK push initiated",
         }
 
         # First request with idempotency key
-        response1 = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "subscription",
-            "phone": "0711111111",
-            "idempotency_key": "test-key-123"
-        }, format="json")
+        response1 = self.client.post(
+            "/api/mpesa/stkpush/",
+            {
+                "purpose": "subscription",
+                "phone": "0711111111",
+                "idempotency_key": "test-key-123",
+            },
+            format="json",
+        )
 
         self.assertEqual(response1.status_code, 200)
         self.assertEqual(Payment.objects.count(), 1)
         self.assertEqual(mock_lipa.call_count, 1)
 
         # Second request with same idempotency key (retry)
-        response2 = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "subscription",
-            "phone": "0711111111",
-            "idempotency_key": "test-key-123"
-        }, format="json")
+        response2 = self.client.post(
+            "/api/mpesa/stkpush/",
+            {
+                "purpose": "subscription",
+                "phone": "0711111111",
+                "idempotency_key": "test-key-123",
+            },
+            format="json",
+        )
 
         self.assertEqual(response2.status_code, 200)
         # Should not call lipa_na_mpesa_online again due to idempotency reuse
@@ -82,25 +92,27 @@ class MpesaTests(TestCase):
     def test_stk_push_timeout_error(self, mock_lipa):
         mock_lipa.side_effect = Timeout("Connection timed out")
 
-        response = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "subscription",
-            "phone": "0711111111"
-        }, format="json")
+        response = self.client.post(
+            "/api/mpesa/stkpush/",
+            {"purpose": "subscription", "phone": "0711111111"},
+            format="json",
+        )
 
         self.assertEqual(response.status_code, 500)
         self.assertIn("error", response.data)
 
     def test_stk_push_missing_fields(self):
-        response = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "subscription"
-        }, format="json")
+        response = self.client.post(
+            "/api/mpesa/stkpush/", {"purpose": "subscription"}, format="json"
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_stk_push_invalid_purpose(self):
-        response = self.client.post("/api/mpesa/stkpush/", {
-            "purpose": "invalid_purpose",
-            "phone": "0711111111"
-        }, format="json")
+        response = self.client.post(
+            "/api/mpesa/stkpush/",
+            {"purpose": "invalid_purpose", "phone": "0711111111"},
+            format="json",
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_callback_success_subscription(self):
@@ -111,12 +123,12 @@ class MpesaTests(TestCase):
             merchant_request_id="mocked_id",
             checkout_request_id="mocked_checkout",
             status="Pending",
-            purpose="subscription"
+            purpose="subscription",
         )
         MpesaTransaction.objects.create(
             payment=payment,
             merchant_request_id="mocked_id",
-            checkout_request_id="mocked_checkout"
+            checkout_request_id="mocked_checkout",
         )
 
         data = {
@@ -129,9 +141,9 @@ class MpesaTests(TestCase):
                     "CallbackMetadata": {
                         "Item": [
                             {"Name": "Amount", "Value": 200},
-                            {"Name": "MpesaReceiptNumber", "Value": "ABC123XYZ"}
+                            {"Name": "MpesaReceiptNumber", "Value": "ABC123XYZ"},
                         ]
-                    }
+                    },
                 }
             }
         }
@@ -159,12 +171,12 @@ class MpesaTests(TestCase):
             merchant_request_id="mocked_id_fail",
             checkout_request_id="mocked_checkout_fail",
             status="Pending",
-            purpose="subscription"
+            purpose="subscription",
         )
         MpesaTransaction.objects.create(
             payment=payment,
             merchant_request_id="mocked_id_fail",
-            checkout_request_id="mocked_checkout_fail"
+            checkout_request_id="mocked_checkout_fail",
         )
 
         data = {
@@ -173,7 +185,7 @@ class MpesaTests(TestCase):
                     "MerchantRequestID": "mocked_id_fail",
                     "CheckoutRequestID": "mocked_checkout_fail",
                     "ResultCode": 1,
-                    "ResultDesc": "Insufficient Funds"
+                    "ResultDesc": "Insufficient Funds",
                 }
             }
         }

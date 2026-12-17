@@ -4,8 +4,9 @@ from datetime import timedelta
 from accounts.models import User
 from payments.models import Payment
 
+
 class Job(models.Model):
-    client = models.ForeignKey(User, on_delete=models.CASCADE, related_name='jobs')
+    client = models.ForeignKey(User, on_delete=models.CASCADE, related_name="jobs")
     title = models.CharField(max_length=100)
     description = models.TextField()
     location = models.CharField(max_length=100)
@@ -13,8 +14,9 @@ class Job(models.Model):
     expires_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=False)  # initially inactive
     is_filled = models.BooleanField(default=False)
-    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL)
-
+    payment = models.ForeignKey(
+        Payment, null=True, blank=True, on_delete=models.SET_NULL
+    )
 
     def activate(self):
         self.is_active = True
@@ -29,4 +31,3 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.client.name}"
-

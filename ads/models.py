@@ -5,24 +5,25 @@ from accounts.models import User
 from payments.models import Payment
 from cloudinary.models import CloudinaryField
 
+
 # Define the upload path for ad images
 def ad_image_upload_path(instance, filename):
-    return f'ads/{instance.client.id}_{instance.client.name}/{filename}'
+    return f"ads/{instance.client.id}_{instance.client.name}/{filename}"
+
 
 class Ad(models.Model):
-    client = models.ForeignKey(User, on_delete=models.CASCADE, related_name='ads')
+    client = models.ForeignKey(User, on_delete=models.CASCADE, related_name="ads")
     title = models.CharField(max_length=100)
     description = models.TextField()
-    image = CloudinaryField('image', blank=False, null=False)
+    image = CloudinaryField("image", blank=False, null=False)
 
-    link = models.URLField(
-        blank=True,
-        help_text="Optional link to a product or site"
-    )
+    link = models.URLField(blank=True, help_text="Optional link to a product or site")
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=False)  # Initially inactive
-    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL)
+    payment = models.ForeignKey(
+        Payment, null=True, blank=True, on_delete=models.SET_NULL
+    )
 
     def activate(self):
         """
@@ -41,4 +42,3 @@ class Ad(models.Model):
 
     def __str__(self):
         return f"Ad: {self.title} by {self.client.name}"
-
